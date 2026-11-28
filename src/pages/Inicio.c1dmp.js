@@ -1,5 +1,8 @@
 // =====================================================
-// PAGE CODE — Inicio v1.7.0 — 28/11/2026
+// PAGE CODE — Inicio v1.8.0 — 28/11/2026
+// v1.8.0: compartir con ventana (WhatsApp, Facebook, LinkedIn, Instagram y más, Copiar enlace);
+//         cada foto lleva su número y descripción; enlace ?foto=012 → abre esa foto en el visor
+//         y pone su imagen y descripción en las etiquetas para redes (og:image, og:description)
 // v1.7.0: datos desde "Trabajos Web v3" (una ficha por foto, agrupadas por trabajo);
 //         Top 25 primero en su orden y el resto aleatorio; botón de WhatsApp en cada miniatura;
 //         los nombres provisionales (TRABAJO1…, SIN CLASIFICAR) no se muestran en la web
@@ -9,20 +12,22 @@
 // v1.3.0: filas al cargar → escritorio 6, móvil 9
 // v1.2.0: filas al cargar → escritorio 4, móvil 7
 // v1.1.0: breakpoints del mosaico alineados con Studio (1001 / 751)
-// Mosaico de trabajos → custom element mg-mosaico v1.5.0
+// Mosaico de trabajos → custom element mg-mosaico v1.6.0
 // -----------------------------------------------------
 // Archivo:   src/pages/Inicio.c1dmp.js
 // Elemento:  Custom Element · ID: mosaico · Tag: mg-mosaico
 //            Source: Velo file → public/custom-elements/mg-mosaico.js
 // Datos:     CMS "Trabajos Web v3" (TrabajosWebV3)
-//            numero, imagen, trabajo, top25, ordenTop
+//            numero, imagen, trabajo, top25, ordenTop, descripcion
 // =====================================================
 
 import wixData from 'wix-data';
 import wixLocationFrontend from 'wix-location-frontend';
 import wixWindowFrontend from 'wix-window-frontend';
+import wixSeoFrontend from 'wix-seo-frontend';
 
-const TAG = '[Inicio v1.7.0]';
+const TAG = '[Inicio v1.8.0]';
+const PARAM_FOTO = 'foto';
 const EL = '#mosaico';
 const COL_TRABAJOS = 'TrabajosWebV3';
 const SIN_CLASIFICAR = 'SIN CLASIFICAR';
@@ -37,9 +42,13 @@ const LABELS = {
     prevItem: 'Proyecto anterior',
     nextItem: 'Proyecto siguiente',
     skip: 'Ir al final',
-    share: 'Compartir por WhatsApp',
+    share: 'Compartir',
+    shareTitle: 'Compartir este trabajo',
     shareText: 'Hola, quizás te interese este trabajo de la interiorista Marisa Gutiérrez:',
     shareMore: 'Más proyectos en',
+    shareNative: 'Instagram y más',
+    shareCopy: 'Copiar enlace',
+    shareCopied: 'Enlace copiado',
     alt: 'Proyecto de interiorismo de Marisa Gutiérrez'
   },
   en: {
@@ -51,9 +60,13 @@ const LABELS = {
     prevItem: 'Previous project',
     nextItem: 'Next project',
     skip: 'Skip to end',
-    share: 'Share on WhatsApp',
+    share: 'Share',
+    shareTitle: 'Share this project',
     shareText: 'Hi, you might like this project by interior designer Marisa Gutiérrez:',
     shareMore: 'More projects at',
+    shareNative: 'Instagram and more',
+    shareCopy: 'Copy link',
+    shareCopied: 'Link copied',
     alt: 'Interior design project by Marisa Gutiérrez'
   }
 };
@@ -72,6 +85,7 @@ $w.onReady(async function () {
     autoLoad: -1,
     skip: true,
     share: true,
+    shareParam: PARAM_FOTO,
     labels
   }));
 
@@ -88,6 +102,14 @@ $w.onReady(async function () {
     const items = agrupar(res.items, labels.alt);
     el.setAttribute('items', JSON.stringify(items));
     el.seoMarkup = seo(items);
+
+    // Enlace compartido de una foto: etiquetas para redes + visor abierto en esa foto
+    const numero = limpio(wixLocationFrontend.query[PARAM_FOTO]);
+    const fila = numero ? res.items.find(r => limpio(r.numero) === numero && limpio(r.imagen)) : null;
+    if (fila) {
+      await etiquetasFoto(fila, labels);
+      el.setAttribute('abrir', numero);
+    }
   } catch (err) {
     console.error(TAG, 'Error cargando trabajos:', err);
   }
@@ -123,7 +145,12 @@ function agrupar(rows, alt) {
   rows.forEach(r => {
     const src = limpio(r.imagen);
     if (!src) return;
-    const foto = { src, rank: r.top25 === true && typeof r.ordenTop === 'number' ? r.ordenTop : null };
+    const foto = {
+      src,
+      rank: r.top25 === true && typeof r.ordenTop === 'number' ? r.ordenTop : null,
+      num: limpio(r.numero),
+      desc: limpio(r.descripcion)
+    };
     const trabajo = limpio(r.trabajo) || SIN_CLASIFICAR;
     if (trabajo.toUpperCase() === SIN_CLASIFICAR) {
       sueltas.push({ id: `foto-${limpio(r.numero) || r._id}`, trabajo, fotos: [foto] });
@@ -143,6 +170,8 @@ function agrupar(rows, alt) {
       cover: g.fotos[0].src,
       images: g.fotos.map(f => f.src),
       ranks: g.fotos.map(f => f.rank),
+      nums: g.fotos.map(f => f.num),
+      descs: g.fotos.map(f => f.desc),
       alt: title || alt
     };
   });
@@ -150,6 +179,26 @@ function agrupar(rows, alt) {
 
 function esc(v) {
   return String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// Lo que leen Facebook, LinkedIn y WhatsApp al pegar el enlace ?foto=012
+async function etiquetasFoto(fila, labels) {
+  const nombre = nombrePublico(fila.trabajo);
+  const titulo = nombre ? `${nombre} · Marisa Gutiérrez` : labels.alt;
+  const descripcion = limpio(fila.descripcion) || labels.alt;
+  try {
+    await wixSeoFrontend.setMetaTags([
+      { name: 'description', content: descripcion },
+      { property: 'og:title', content: titulo },
+      { property: 'og:description', content: descripcion },
+      { property: 'og:image', content: limpio(fila.imagen) },
+      { property: 'og:url', content: wixLocationFrontend.url },
+      { property: 'og:type', content: 'website' },
+      { name: 'twitter:card', content: 'summary_large_image' }
+    ]);
+  } catch (err) {
+    console.error(TAG, 'Error en etiquetas de la foto:', err);
+  }
 }
 
 function seo(items) {

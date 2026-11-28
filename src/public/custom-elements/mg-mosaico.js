@@ -1,5 +1,10 @@
 /* =====================================================================
-   mg-mosaico.js — v1.5.0 — 28/11/2026
+   mg-mosaico.js — v1.6.0 — 28/11/2026
+   v1.6.0: el botón de compartir abre una ventana con WhatsApp, Facebook, LinkedIn,
+           "Instagram y más" (menú de compartir del móvil, con la foto) y Copiar enlace;
+           item.nums / item.descs paralelos a images (número y descripción de cada foto);
+           config.shareParam → enlace a la foto (?foto=012); atributo abrir="012" abre
+           el visor en esa foto
    v1.5.0: item.ranks → las fotos con rango salen primero, en ese orden (Top), y el resto
            aleatorio; config.share → botón de WhatsApp en cada miniatura (labels.share,
            labels.shareText, labels.shareMore); evento mgShare { id, index }
@@ -20,7 +25,8 @@
    Eventos hacia page code — $w('#mosaico').on('<nombre>', e => e.detail):
             mgOpen  { id, index }   se abre un proyecto
             mgLink  { id, link }    clic en el CTA del visor (solo con config.linkMode = 'event')
-            mgShare { id, index }   clic en el botón de WhatsApp de una miniatura (config.share)
+            mgShare { id, index, numero, red }   se comparte una foto (config.share)
+                    red: 'whatsapp' | 'facebook' | 'linkedin' | 'nativo' | 'copiar'
    ---------------------------------------------------------------------
    Contrato de cada item (lo construye el page code a partir del CMS):
      id        string    obligatorio
@@ -28,6 +34,8 @@
      images    string[]  opcional · galería del visor (la portada se antepone si no está)
      ranks     number[]  opcional · paralelo a images: posición en el Top (1, 2…) o null;
                          con config.photos, esas fotos salen primero y en ese orden
+     nums      string[]  opcional · paralelo a images: número de cada foto ("012")
+     descs     string[]  opcional · paralelo a images: descripción de cada foto
      title     string
      subtitle  string    tipo de proyecto, ubicación, año…
      text      string    texto plano; línea en blanco = párrafo nuevo
@@ -41,12 +49,14 @@
      https://static.wixstatic.com/media/{id}/v1/fill/w_{W},h_{H},al_c,q_{Q},enc_auto/{name}.{ext}
      https://static.wixstatic.com/media/{id}/v1/fit/w_{W},h_{H},q_{Q},enc_auto/{name}.{ext}
    Si una variante redimensionada falla, la imagen cae al original.
+   ---------------------------------------------------------------------
+   Atributo abrir:  $w('#mosaico').setAttribute('abrir', '012') → abre el visor en esa foto
    ===================================================================== */
 (() => {
   'use strict';
 
   const TAG = 'mg-mosaico';
-  const VERSION = '1.5.0';
+  const VERSION = '1.6.0';
   if (typeof window === 'undefined' || !window.customElements || customElements.get(TAG)) return;
 
   /* ---------- Valores por defecto (todos sobrescribibles con el atributo config) ---------- */
@@ -59,7 +69,8 @@
     shuffle: false,                                           // true = orden aleatorio en cada carga
     autoLoad: 0,                                              // cargas automáticas al bajar antes de mostrar "Ver más" · -1 = sin límite
     skip: false,                                              // botón flotante "Ir al final" mientras se recorre el mosaico
-    share: false,                                             // botón de WhatsApp en cada miniatura
+    share: false,                                             // botón de compartir en cada miniatura
+    shareParam: 'foto',                                       // enlace compartido: página actual + ?foto=012
     gap:  { wide: 4, desktop: 4, tablet: 3, mobile: 2 },      // px
     ratio: '3/4',                                             // proporción de la miniatura (ancho/alto)
     hover: true,                                              // velo con título al pasar el ratón
@@ -89,9 +100,13 @@
       prevItem: 'Proyecto anterior',
       nextItem: 'Proyecto siguiente',
       skip: 'Ir al final',
-      share: 'Compartir por WhatsApp',
+      share: 'Compartir',
+      shareTitle: 'Compartir este trabajo',
       shareText: 'Quizás te interese este trabajo de interiorismo:',
-      shareMore: 'Más proyectos en'
+      shareMore: 'Más proyectos en',
+      shareNative: 'Instagram y más',
+      shareCopy: 'Copiar enlace',
+      shareCopied: 'Enlace copiado'
     }
   };
 
@@ -109,7 +124,12 @@
     right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4l8 8-8 8"/></svg>',
     close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>',
     wa: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 4.54 0 8.24 3.7 8.24 8.24 0 4.55-3.7 8.24-8.24 8.24zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.02-.38.11-.51.11-.11.25-.29.37-.43.12-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.14-1.18-.06-.1-.22-.16-.47-.28z"/></svg>',
-    down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15M5 12l7 7 7-7"/></svg>'
+    down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15M5 12l7 7 7-7"/></svg>',
+    share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4"/></svg>',
+    fb: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.5V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.4H8v3h2.6V21z"/></svg>',
+    li: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4.5 9h3v11h-3zM6 3.8a1.75 1.75 0 1 1 0 3.5 1.75 1.75 0 0 1 0-3.5zM10 9h2.9v1.5h.04c.4-.76 1.38-1.56 2.84-1.56 3.04 0 3.6 2 3.6 4.6V20h-3v-5.6c0-1.34-.02-3.06-1.86-3.06-1.87 0-2.15 1.46-2.15 2.96V20H10z"/></svg>',
+    ig: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/></svg>',
+    link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>'
   };
 
   /* ---------- Utilidades ---------- */
@@ -218,11 +238,15 @@
       const cover = media(it.cover) || media(list[0]);
       if (!cover) return null;
       const rk = Array.isArray(it.ranks) ? it.ranks : [];
-      const pares = list.map((x, k) => ({ m: media(x), r: Number.isFinite(rk[k]) ? rk[k] : null })).filter(x => x.m);
+      const nu = Array.isArray(it.nums) ? it.nums : [];
+      const de = Array.isArray(it.descs) ? it.descs : [];
+      const pares = list.map((x, k) => ({ m: media(x), r: Number.isFinite(rk[k]) ? rk[k] : null, n: str(nu[k]), d: str(de[k]) })).filter(x => x.m);
       const key = x => x.id || x.url;
-      const conPortada = pares.some(x => key(x.m) === key(cover)) ? pares : [{ m: cover, r: null }].concat(pares);
+      const conPortada = pares.some(x => key(x.m) === key(cover)) ? pares : [{ m: cover, r: null, n: '', d: '' }].concat(pares);
       const images = conPortada.map(x => x.m);
       const ranks = conPortada.map(x => x.r);
+      const nums = conPortada.map(x => x.n);
+      const descs = conPortada.map(x => x.d);
       const title = str(it.title);
       return {
         id: str(it.id) || String(i),
@@ -236,7 +260,9 @@
         alt: str(it.alt) || title,
         cover,
         images,
-        ranks
+        ranks,
+        nums,
+        descs
       };
     }).filter(Boolean);
   }
@@ -270,7 +296,7 @@
 .share{position:absolute;right:8px;bottom:8px;z-index:5;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;margin:0;padding:0;border:0;border-radius:50%;background:rgba(14,14,16,.42);color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .25s ease}
 .share svg{display:block;width:18px;height:18px}
 .share:focus-visible{outline:2px solid #fff;outline-offset:2px}
-@media (hover:hover) and (pointer:fine){.share:hover{background:#25d366}}
+@media (hover:hover) and (pointer:fine){.share:hover{background:rgba(14,14,16,.78)}}
 .mg[data-bp="mobile"] .share{right:5px;bottom:5px;width:28px;height:28px}
 .mg[data-bp="mobile"] .share svg{width:15px;height:15px}
 .tile{position:relative;display:block;width:100%;aspect-ratio:var(--ratio);margin:0;padding:0;border:0;border-radius:0;background:var(--ph);overflow:hidden;cursor:pointer;font:inherit;color:inherit;-webkit-tap-highlight-color:transparent;container-type:inline-size}
@@ -361,6 +387,34 @@ button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
   .vw,.panel,.sl img,.cta,.pn{transition:none}
   .panel{transform:none}
 }`;
+
+  /* ---------- CSS de la ventana de compartir (se monta en document.body) ---------- */
+  const SHARE_CSS = `
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+.sh{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;font-family:var(--fb);color:var(--ink);opacity:0;transition:opacity .22s ease;-webkit-font-smoothing:antialiased}
+.sh.on{opacity:1}
+.bd{position:absolute;inset:0;background:var(--bdp)}
+.box{position:relative;z-index:1;width:min(420px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:22px 22px 20px;background:var(--panel);border-radius:6px;box-shadow:0 18px 60px rgba(0,0,0,.3);transform:translateY(10px);transition:transform .25s cubic-bezier(.2,.7,.2,1)}
+.sh.on .box{transform:none}
+.x{position:absolute;top:8px;right:8px;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.x svg{display:block;width:20px;height:20px}
+h2{margin:0 40px 14px 0;font-family:var(--ft);font-weight:400;font-size:20px;line-height:1.2}
+.pv{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:start;margin:0 0 18px}
+.pv img{display:block;width:96px;height:96px;object-fit:cover;border-radius:4px;background:var(--stage)}
+.pv p{margin:0;font-size:13px;line-height:1.55;color:var(--mut)}
+.op{display:flex;flex-direction:column;gap:8px}
+.op button{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:10px 14px;font:inherit;font-size:14px;color:var(--ink);text-align:left;background:transparent;border:1px solid rgba(0,0,0,.14);border-radius:4px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .2s ease,border-color .2s ease}
+.op button:hover{background:rgba(0,0,0,.035);border-color:rgba(0,0,0,.28)}
+.op i{display:inline-flex;align-items:center;justify-content:center;flex:none;width:30px;height:30px;border-radius:50%;color:#fff}
+.op i svg{display:block;width:17px;height:17px}
+.op [data-r=whatsapp] i{background:#25d366}
+.op [data-r=facebook] i{background:#1877f2}
+.op [data-r=linkedin] i{background:#0a66c2}
+.op [data-r=nativo] i{background:linear-gradient(45deg,#f9a825,#e1306c 55%,#833ab4)}
+.op [data-r=copiar] i{background:var(--ink)}
+.x:focus-visible,.op button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.sh,.box{transition:none}.box{transform:none}}`;
 
   /* ---------- CSS del botón "Ir al final" (se monta en document.body) ---------- */
   const SKIP_CSS = `
@@ -624,9 +678,152 @@ button svg{display:block;width:14px;height:14px}
     }
   }
 
+  /* ---------- Ventana de compartir ---------- */
+  class ShareSheet {
+    constructor(owner) {
+      this.o = owner;
+      this.h = null;
+      this.d = null;          // { id, index, numero, link, texto, img, file }
+      this.lock = null;
+      this.onKey = this.onKey.bind(this);
+    }
+
+    build() {
+      const h = document.createElement('div');
+      h.setAttribute('data-mg-mosaico-share', VERSION);
+      h.style.cssText = 'position:fixed;inset:0;z-index:2147483100;display:none;';
+      const r = h.attachShadow({ mode: 'open' });
+      r.innerHTML = `<style>${SHARE_CSS}</style>
+<div class="sh" role="dialog" aria-modal="true" aria-labelledby="sh-t">
+  <div class="bd" data-a="close"></div>
+  <div class="box">
+    <button type="button" class="x" data-a="close">${ICON.close}</button>
+    <h2 id="sh-t"></h2>
+    <div class="pv"><img alt=""><p></p></div>
+    <div class="op">
+      <button type="button" data-r="whatsapp"><i>${ICON.wa}</i><span>WhatsApp</span></button>
+      <button type="button" data-r="facebook"><i>${ICON.fb}</i><span>Facebook</span></button>
+      <button type="button" data-r="linkedin"><i>${ICON.li}</i><span>LinkedIn</span></button>
+      <button type="button" data-r="nativo"><i>${ICON.ig}</i><span></span></button>
+      <button type="button" data-r="copiar"><i>${ICON.link}</i><span></span></button>
+    </div>
+  </div>
+</div>`;
+      document.body.appendChild(h);
+      this.h = h;
+      this.r = r;
+      this.sh = r.querySelector('.sh');
+      r.addEventListener('click', e => {
+        if (e.target.closest('[data-a="close"]')) { this.close(); return; }
+        const b = e.target.closest('[data-r]');
+        if (b) this.go(b.getAttribute('data-r'));
+      });
+    }
+
+    style() {
+      const c = this.o._cfg, C = c.colors, L = c.labels;
+      const body = str(c.fontBody) || getComputedStyle(this.o).fontFamily || 'inherit';
+      const s = this.h.style;
+      s.setProperty('--fb', body);
+      s.setProperty('--ft', str(c.fontTitle) || body);
+      s.setProperty('--ink', C.ink);
+      s.setProperty('--mut', C.muted);
+      s.setProperty('--panel', C.panel);
+      s.setProperty('--stage', C.stage);
+      s.setProperty('--bdp', C.backdrop);
+      this.r.querySelector('.x').setAttribute('aria-label', L.close);
+      this.r.querySelector('#sh-t').textContent = L.shareTitle;
+      this.r.querySelector('[data-r="nativo"] span').textContent = L.shareNative;
+      this.r.querySelector('[data-r="copiar"] span').textContent = L.shareCopy;
+      this.r.querySelector('[data-r="nativo"]').hidden = !(navigator.share);
+    }
+
+    open(d) {
+      if (!this.h) this.build();
+      this.style();
+      this.d = d;
+      const im = this.r.querySelector('.pv img');
+      im.src = d.thumb;
+      const p = this.r.querySelector('.pv p');
+      p.textContent = d.desc;
+      p.hidden = !d.desc;
+      this.lock = [document.documentElement.style.overflow, document.body.style.overflow];
+      document.documentElement.style.overflow = 'hidden';
+      document.body.style.overflow = 'hidden';
+      document.addEventListener('keydown', this.onKey, true);
+      this.h.style.display = 'block';
+      requestAnimationFrame(() => requestAnimationFrame(() => { if (this.d) this.sh.classList.add('on'); }));
+      this.r.querySelector('.op button').focus({ preventScroll: true });
+      // La foto se prepara ya: el menú del móvil tiene que abrirse justo al pulsar
+      if (navigator.share && navigator.canShare && window.File) {
+        fetch(d.img).then(res => (res.ok ? res.blob() : null)).then(blob => {
+          if (!blob || this.d !== d) return;
+          const f = new File([blob], `marisa-gutierrez-${d.numero || 'foto'}.jpg`, { type: blob.type || 'image/jpeg' });
+          if (navigator.canShare({ files: [f] })) d.file = f;
+        }).catch(() => {});
+      }
+    }
+
+    go(red) {
+      const d = this.d;
+      if (!d) return;
+      const L = this.o._cfg.labels;
+      const abrir = url => {
+        const w = window.open(url, '_blank');
+        if (w) w.opener = null;
+        else window.location.href = url;
+      };
+      if (red === 'whatsapp') abrir('https://wa.me/?text=' + encodeURIComponent(d.texto));
+      else if (red === 'facebook') abrir('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(d.link));
+      else if (red === 'linkedin') abrir('https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(d.link));
+      else if (red === 'nativo') {
+        const datos = d.file ? { files: [d.file], text: d.texto } : { title: L.shareTitle, text: d.texto };
+        navigator.share(datos).catch(() => {});
+      } else if (red === 'copiar') {
+        const span = this.r.querySelector('[data-r="copiar"] span');
+        const ok = () => { span.textContent = L.shareCopied; setTimeout(() => { span.textContent = L.shareCopy; }, 2000); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(d.link).then(ok).catch(() => {});
+        else {
+          const ta = document.createElement('textarea');
+          ta.value = d.link;
+          ta.style.cssText = 'position:fixed;opacity:0;';
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); ok(); } catch (e) { /* sin portapapeles */ }
+          ta.remove();
+        }
+      }
+      this.o.dispatchEvent(new CustomEvent('mgShare', { detail: { id: d.id, index: d.index, numero: d.numero, red } }));
+    }
+
+    onKey(e) {
+      if (!this.d) return;
+      if (e.key === 'Escape') { e.preventDefault(); this.close(); }
+    }
+
+    close() {
+      if (!this.d) return;
+      this.d = null;
+      document.removeEventListener('keydown', this.onKey, true);
+      this.sh.classList.remove('on');
+      if (this.lock) {
+        document.documentElement.style.overflow = this.lock[0];
+        document.body.style.overflow = this.lock[1];
+        this.lock = null;
+      }
+      setTimeout(() => { if (!this.d && this.h) this.h.style.display = 'none'; }, reduced() ? 0 : 250);
+    }
+
+    destroy() {
+      this.close();
+      if (this.h) this.h.remove();
+      this.h = null;
+    }
+  }
+
   /* ---------- Elemento ---------- */
   class MgMosaico extends HTMLElement {
-    static get observedAttributes() { return ['items', 'config']; }
+    static get observedAttributes() { return ['items', 'config', 'abrir']; }
 
     constructor() {
       super();
@@ -640,6 +837,8 @@ button svg{display:block;width:14px;height:14px}
       this._shown = 0;
       this._sizes = '33vw';
       this._viewer = null;
+      this._sheet = null;
+      this._abrirPend = '';
       this._onWin = null;
       this._paused = false;
       this._skip = null;
@@ -688,6 +887,7 @@ button svg{display:block;width:14px;height:14px}
       if (this._io) this._io.disconnect();
       if (this._onWin) { window.removeEventListener('resize', this._onWin); this._onWin = null; }
       if (this._viewer) { this._viewer.destroy(); this._viewer = null; }
+      if (this._sheet) { this._sheet.destroy(); this._sheet = null; }
       window.removeEventListener('scroll', this._onScroll);
       window.removeEventListener('resize', this._onScroll);
       if (this._sraf) { cancelAnimationFrame(this._sraf); this._sraf = 0; }
@@ -696,6 +896,11 @@ button svg{display:block;width:14px;height:14px}
 
     attributeChangedCallback(name, oldV, newV) {
       if (oldV === newV) return;
+      if (name === 'abrir') {
+        this._abrirPend = str(newV);
+        this._abrirFoto();
+        return;
+      }
       if (name === 'config') {
         this._cfg = merge(DEFAULTS, parseJSON(newV, {}));
         this._applyConfig();
@@ -703,8 +908,26 @@ button svg{display:block;width:14px;height:14px}
         this._items = normItems(parseJSON(newV, []));
       }
       if (this._viewer) this._viewer.close();
+      if (this._sheet) this._sheet.close();
       this._buildTiles();
       this._reset();
+      if (name === 'items') this._abrirFoto();
+    }
+
+    // Abre el visor en la foto con ese número (enlace compartido ?foto=012)
+    _abrirFoto() {
+      const n = this._abrirPend;
+      if (!n || !this._items.length) return;
+      for (let p = 0; p < this._items.length; p++) {
+        const k = this._items[p].nums.indexOf(n);
+        if (k >= 0) {
+          this._abrirPend = '';
+          if (this._cfg.viewer === false) return;
+          if (!this._viewer) this._viewer = new Viewer(this);
+          this._viewer.open(p, null, k);
+          return;
+        }
+      }
     }
 
     _buildTiles() {
@@ -880,22 +1103,33 @@ button svg{display:block;width:14px;height:14px}
         + (icons ? `<span class="icons" aria-hidden="true">${icons}</span>` : '')
         + cap + hov
         + `</button>`
-        + (c.share === true ? `<button type="button" class="share" data-i="${i}" aria-label="${esc(c.labels.share)}" title="${esc(c.labels.share)}">${ICON.wa}</button>` : '')
+        + (c.share === true ? `<button type="button" class="share" data-i="${i}" aria-label="${esc(c.labels.share)}" title="${esc(c.labels.share)}">${ICON.share}</button>` : '')
         + `</div>`;
     }
 
     _share(i) {
       const t = this._tiles[i];
       if (!t) return;
-      const L = this._cfg.labels, it = this._items[t.p];
-      const m = t.k >= 0 ? it.images[t.k] : it.cover;
+      const c = this._cfg, L = c.labels, it = this._items[t.p];
+      const k = t.k >= 0 ? t.k : 0;
+      const m = it.images[k] || it.cover;
+      const numero = it.nums[k] || '';
+      const desc = it.descs[k] || '';
       const web = window.location.origin + window.location.pathname;
-      const msg = [str(L.shareText), m.url, '', `${str(L.shareMore)} ${web}`.trim()].join('\n');
-      const url = 'https://wa.me/?text=' + encodeURIComponent(msg);
-      const w = window.open(url, '_blank');
-      if (w) w.opener = null;
-      else window.location.href = url;
-      this.dispatchEvent(new CustomEvent('mgShare', { detail: { id: it.id, index: t.p } }));
+      const param = str(c.shareParam);
+      const link = numero && param ? `${web}?${encodeURIComponent(param)}=${encodeURIComponent(numero)}` : web;
+      const texto = [str(L.shareText), desc, link].filter(Boolean).join('\n\n');
+      if (!this._sheet) this._sheet = new ShareSheet(this);
+      this._sheet.open({
+        id: it.id,
+        index: t.p,
+        numero,
+        desc,
+        link,
+        texto,
+        thumb: wixVariant(m, 'fill', 192, 192, 80),
+        img: wixVariant(m, 'fit', 1600, 1600, 85)
+      });
     }
 
     _open(i, from) {
