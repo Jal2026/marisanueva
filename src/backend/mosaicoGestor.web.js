@@ -1,12 +1,12 @@
 /* =====================================================================
-   mosaicoGestor.web.js — v1.0.0 — 28/11/2026
+   mosaicoGestor.web.js — v1.0.1 — 28/11/2026
    Backend del gestor del mosaico (custom element mg-gestor)
    ---------------------------------------------------------------------
    Wix:        backend/mosaicoGestor.web.js
    Colección:  "Trabajos Web v3" (TrabajosWebV3) — una ficha por foto
                numero (texto) · imagen (imagen) · trabajo (texto)
                top25 (booleano) · ordenTop (número) · archivoOriginal (texto)
-   Permisos:   solo administradores del sitio (Permissions.Admin)
+   Permisos:   miembros con sesión iniciada (Permissions.SiteMember); la página está restringida a miembros con rol
    ---------------------------------------------------------------------
    obtenerFotos()            → [{ _id, numero, imagen, trabajo, top25, ordenTop }]
    guardarCambios(cambios)   cambios = [{ _id, trabajo, top25, ordenTop }]
@@ -36,7 +36,7 @@ function nombreTrabajo(v) {
   return s || SIN_CLASIFICAR;
 }
 
-export const obtenerFotos = webMethod(Permissions.Admin, async () => {
+export const obtenerFotos = webMethod(Permissions.SiteMember, async () => {
   const items = await todas();
   return items.map(i => ({
     _id: i._id,
@@ -48,7 +48,7 @@ export const obtenerFotos = webMethod(Permissions.Admin, async () => {
   }));
 });
 
-export const guardarCambios = webMethod(Permissions.Admin, async (cambios) => {
+export const guardarCambios = webMethod(Permissions.SiteMember, async (cambios) => {
   if (!Array.isArray(cambios) || cambios.length === 0) {
     return { actualizadas: 0, top: null };
   }
