@@ -1,16 +1,20 @@
 /* =====================================================================
-   mg-gestor.js — v1.0.0 — 28/11/2026
+   mg-gestor.js — v1.1.0 — 28/11/2026
    Gestor del mosaico de trabajos — web pública Marisa Gutiérrez
    Vista de todas las fotos agrupadas por trabajo, mover fotos entre
    trabajos, renombrar trabajos y elegir y ordenar el Top 25.
+   v1.1.0: descripción de cada foto (lápiz en la miniatura) y de cada
+           trabajo (botón Descripción en la cabecera del trabajo)
    ---------------------------------------------------------------------
    Wix:     public/custom-elements/mg-gestor.js
    Tag:     mg-gestor   (Custom Element → Choose Source → Velo file)
    Datos:   page code → $w('#gestor').setAttribute('fotos',  JSON.stringify([...]))
+                        $w('#gestor').setAttribute('proyectos', JSON.stringify([{ trabajo, descripcion }]))
                         $w('#gestor').setAttribute('estado', JSON.stringify({ tipo, texto }))
             tipo: 'ok' | 'error' | 'info'
    Eventos hacia page code — $w('#gestor').on('<nombre>', e => e.detail):
-            mgGuardar   { cambios: [{ _id, trabajo, top25, ordenTop }] }
+            mgGuardar   { cambios: [{ _id, trabajo, top25, ordenTop, descripcion }],
+                          proyectos: [{ trabajo, descripcion }] (lista completa) o null si no cambian }
             mgRecargar  {}
    ---------------------------------------------------------------------
    Contrato de cada foto (lo devuelve backend/mosaicoGestor.web.js):
@@ -20,6 +24,7 @@
      trabajo   string    "TRABAJO1"… o "SIN CLASIFICAR"
      top25     boolean
      ordenTop  number    1…25 (solo si top25)
+     descripcion string  texto libre (puede ir vacío)
    ---------------------------------------------------------------------
    URLs de imagen Wix — mismo formato que mg-mosaico (@wix/image-kit 1.131.0):
      https://static.wixstatic.com/media/{id}/v1/fill/w_{W},h_{H},al_c,q_{Q},enc_auto/{name}.{ext}
@@ -28,7 +33,7 @@
   'use strict';
 
   const TAG = 'mg-gestor';
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
   if (typeof window === 'undefined' || !window.customElements || customElements.get(TAG)) return;
 
   const MAX_TOP = 25;
@@ -51,7 +56,8 @@
     try { return JSON.parse(v); } catch (e) { console.warn(`[${TAG}] JSON no válido`, e); return fallback; }
   }
 
-  function thumbUrl(src) {
+  function thumbUrl(src, ancho, modo) {
+    const w = ancho || THUMB;
     const s = str(src);
     if (!s) return '';
     let id = '';
@@ -66,7 +72,8 @@
     const dot = id.lastIndexOf('.');
     const name = dot > 0 ? id.slice(0, dot) : id;
     const ext = dot > 0 ? id.slice(dot + 1) : 'jpg';
-    return `${WIX_STATIC}${id}/v1/fill/w_${THUMB},h_${THUMB},al_c,q_${QUALITY},enc_auto/${name}.${ext}`;
+    if (modo === 'fit') return `${WIX_STATIC}${id}/v1/fit/w_${w},h_${w},q_${QUALITY},enc_auto/${name}.${ext}`;
+    return `${WIX_STATIC}${id}/v1/fill/w_${w},h_${w},al_c,q_${QUALITY},enc_auto/${name}.${ext}`;
   }
 
   // TRABAJO2 antes que TRABAJO10; SIN CLASIFICAR siempre al final
@@ -90,9 +97,20 @@
         imagen: str(f.imagen),
         trabajo: str(f.trabajo) || SIN_CLASIFICAR,
         top25: f.top25 === true,
-        ordenTop: typeof f.ordenTop === 'number' ? f.ordenTop : null
+        ordenTop: typeof f.ordenTop === 'number' ? f.ordenTop : null,
+        descripcion: str(f.descripcion)
       }))
       .sort((a, b) => a.numero.localeCompare(b.numero, 'es', { numeric: true }));
+  }
+
+  function normProyectos(arr) {
+    const m = new Map();
+    if (!Array.isArray(arr)) return m;
+    arr.forEach(p => {
+      const t = str(p && p.trabajo), d = str(p && p.descripcion);
+      if (t && t !== SIN_CLASIFICAR && d) m.set(t, d);
+    });
+    return m;
   }
 
   /* ---------- Estilos ---------- */
@@ -114,7 +132,7 @@ input[type=text]{width:130px}
 .btn{min-height:40px;padding:9px 16px;font-size:14px;border:1px solid var(--ink);border-radius:6px;background:transparent}
 .btn.pri{background:var(--ink);color:#fff}
 .btn:disabled{opacity:.4;cursor:default}
-.btn:focus-visible,select:focus-visible,input:focus-visible,.t-img:focus-visible,.star:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,.t-img:focus-visible,.star:focus-visible,.ed:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .msg{flex-basis:100%;min-height:0;font-size:14px}
 .msg:empty{display:none}
 .msg[data-tipo=ok]{color:#1d6b3a}
@@ -129,6 +147,7 @@ input[type=text]{width:130px}
 .sec-h .selt{margin-left:auto}
 .sec-h form{display:flex;gap:8px;align-items:center}
 .sec-h form input{width:200px}
+.sec-d{margin:-4px 0 12px;font-size:14px;line-height:1.45;color:var(--muted);white-space:pre-line}
 .rej{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
 .t{position:relative;border-radius:8px;overflow:hidden;background:#ebe7e0;border:2px solid transparent}
 .t.sel{border-color:var(--acc)}
@@ -142,8 +161,11 @@ input[type=text]{width:130px}
 .star svg{width:18px;height:18px;display:block}
 .star[aria-pressed=true]{background:var(--top);color:#1c1c1c}
 .star:disabled{opacity:.35;cursor:default}
-.chk{position:absolute;right:6px;bottom:6px;display:none;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;align-items:center;justify-content:center;pointer-events:none}
-.chk svg{width:14px;height:14px}
+.chk{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:none;width:32px;height:32px;border-radius:50%;background:var(--acc);color:#fff;align-items:center;justify-content:center;pointer-events:none}
+.chk svg{width:18px;height:18px}
+.ed{position:absolute;right:6px;bottom:6px;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:rgba(20,22,30,.55);color:#fff}
+.ed svg{width:15px;height:15px;display:block}
+.ed.con{background:var(--acc)}
 .t.sel .chk{display:inline-flex}
 .top-p{position:sticky;top:16px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 14px 16px}
 .top-p h3{display:flex;align-items:baseline;gap:8px;margin:0 0 4px;font-size:16px;font-weight:600}
@@ -168,6 +190,18 @@ input[type=text]{width:130px}
 .acc .btn{border-color:#fff;color:#fff}
 .acc .btn.pri{background:#fff;color:var(--ink)}
 .acc input[hidden]{display:none}
+.dlg{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(14,16,24,.55)}
+.dlg[hidden]{display:none}
+.dlg-c{display:flex;flex-direction:column;gap:12px;width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:18px;background:var(--card);border-radius:12px}
+.dlg-c h3{margin:0;font-size:17px;font-weight:600}
+.dlg-s{margin:0;font-size:13px;color:var(--muted)}
+.dlg-s:empty{display:none}
+.dlg-img{display:block;max-width:100%;max-height:45vh;margin:0 auto;border-radius:8px;object-fit:contain}
+.dlg-img[hidden],.dlg-tira[hidden]{display:none}
+.dlg-tira{display:flex;gap:6px;overflow-x:auto}
+.dlg-tira img{flex:none;width:64px;height:64px;object-fit:cover;border-radius:6px}
+textarea{width:100%;min-height:130px;padding:10px;font:inherit;font-size:15px;line-height:1.45;color:inherit;background:#fff;border:1px solid var(--line);border-radius:6px;resize:vertical}
+.dlg-b{display:flex;justify-content:flex-end;gap:10px}
 @container (max-width: 900px){
   .cuerpo{grid-template-columns:minmax(0,1fr)}
   .top-p{position:static;order:-1}
@@ -181,17 +215,21 @@ input[type=text]{width:130px}
 `;
 
   const ICON_STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 16.8l-5.4 2.9 1-6.1L3.2 9.3l6.1-.9z"/></svg>';
+  const ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
   const ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
   /* ---------- Elemento ---------- */
   class MgGestor extends HTMLElement {
-    static get observedAttributes() { return ['fotos', 'estado']; }
+    static get observedAttributes() { return ['fotos', 'proyectos', 'estado']; }
 
     constructor() {
       super();
       this._orig = new Map();      // _id → foto tal como llegó
       this._fotos = new Map();     // _id → estado actual
       this._top = [];              // _ids en orden
+      this._descOrig = new Map();  // trabajo → descripción tal como llegó
+      this._desc = new Map();      // trabajo → descripción actual
+      this._editando = null;       // { tipo: 'foto' | 'trabajo', clave }
       this._sel = new Set();       // _ids seleccionadas para mover
       this._filtro = '';           // '' = todos · '__top__' · nombre de trabajo
       this._busca = '';
@@ -199,7 +237,7 @@ input[type=text]{width:130px}
       this._dragId = '';
       this._guardando = false;
       this._onUnload = e => {
-        if (this._cambios().length) { e.preventDefault(); e.returnValue = ''; }
+        if (this._cambios().length || this._cambiosProyectos().n) { e.preventDefault(); e.returnValue = ''; }
       };
 
       const r = this.attachShadow({ mode: 'open' });
@@ -223,6 +261,19 @@ input[type=text]{width:130px}
       <ol class="tl"></ol>
     </aside>
   </div>
+  <div class="dlg" hidden>
+    <div class="dlg-c" role="dialog" aria-modal="true" aria-labelledby="dlg-t">
+      <h3 id="dlg-t"></h3>
+      <p class="dlg-s"></p>
+      <img class="dlg-img" alt="" hidden>
+      <div class="dlg-tira" hidden></div>
+      <textarea maxlength="3000" aria-label="Descripción"></textarea>
+      <div class="dlg-b">
+        <button type="button" class="btn can-d">Cancelar</button>
+        <button type="button" class="btn pri ok-d">Aceptar</button>
+      </div>
+    </div>
+  </div>
   <div class="acc" hidden>
     <span class="acc-n"></span>
     <label>Mover a <select class="dest"></select></label>
@@ -241,7 +292,9 @@ input[type=text]{width:130px}
       this._$('.bus').addEventListener('input', e => { this._busca = str(e.target.value); this._aplicarFiltro(); });
       this._$('.gua').addEventListener('click', () => this._guardar());
       this._$('.rec').addEventListener('click', () => {
-        if (this._cambios().length && !window.confirm('Hay cambios sin guardar. ¿Recargar y perderlos?')) return;
+        const pendientes = this._cambios().length + this._cambiosProyectos().n;
+        if (pendientes && !window.confirm('Hay cambios sin guardar. ¿Recargar y perderlos?')) return;
+        if (pendientes) this._descartar();
         this.dispatchEvent(new CustomEvent('mgRecargar', { detail: {} }));
       });
       this._$('.dest').addEventListener('change', e => {
@@ -251,6 +304,13 @@ input[type=text]{width:130px}
       });
       this._$('.mov').addEventListener('click', () => this._mover());
       this._$('.lim').addEventListener('click', () => { this._sel.clear(); this._render(); });
+      this._$('.can-d').addEventListener('click', () => this._cerrarEditor());
+      this._$('.ok-d').addEventListener('click', () => this._aceptarEditor());
+      this._$('.dlg').addEventListener('click', e => { if (e.target === e.currentTarget) this._cerrarEditor(); });
+      this._$('.dlg').addEventListener('keydown', e => {
+        if (e.key === 'Escape') { e.preventDefault(); this._cerrarEditor(); }
+        else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); this._aceptarEditor(); }
+      });
 
       this._lista.addEventListener('click', e => this._clickLista(e));
       this._lista.addEventListener('submit', e => this._submitRenombrar(e));
@@ -288,6 +348,7 @@ input[type=text]{width:130px}
     attributeChangedCallback(name, oldV, newV) {
       if (oldV === newV) return;
       if (name === 'fotos') this._cargar(parseJSON(newV, []));
+      else if (name === 'proyectos') this._cargarProyectos(parseJSON(newV, []));
       else if (name === 'estado') this._estado(parseJSON(newV, {}));
     }
 
@@ -307,11 +368,24 @@ input[type=text]{width:130px}
       this._render();
     }
 
+    // Vuelve al estado recibido (si se recarga sin cambios en los datos, el atributo no cambia)
+    _descartar() {
+      this._cargar([...this._orig.values()]);
+      this._desc = new Map(this._descOrig);
+      this._render();
+    }
+
+    _cargarProyectos(arr) {
+      this._descOrig = normProyectos(arr);
+      this._desc = new Map(this._descOrig);
+      this._render();
+    }
+
     _estado(e) {
       const tipo = ['ok', 'error', 'info'].includes(e && e.tipo) ? e.tipo : 'info';
       this._msg.setAttribute('data-tipo', tipo);
       this._msg.textContent = str(e && e.texto);
-      if (tipo === 'error') { this._guardando = false; this._actualizarBarra(); }
+      if (tipo === 'error' || tipo === 'ok') { this._guardando = false; this._actualizarBarra(); }
     }
 
     _trabajos() {
@@ -341,11 +415,28 @@ input[type=text]{width:130px}
       const out = [];
       this._fotos.forEach(f => {
         const o = this._orig.get(f._id);
-        if (!o || o.trabajo !== f.trabajo || o.top25 !== f.top25 || o.ordenTop !== f.ordenTop) {
-          out.push({ _id: f._id, trabajo: f.trabajo, top25: f.top25, ordenTop: f.ordenTop });
+        if (!o || o.trabajo !== f.trabajo || o.top25 !== f.top25 || o.ordenTop !== f.ordenTop || o.descripcion !== f.descripcion) {
+          out.push({ _id: f._id, trabajo: f.trabajo, top25: f.top25, ordenTop: f.ordenTop, descripcion: f.descripcion });
         }
       });
       return out;
+    }
+
+    // Descripciones de trabajo: solo cuentan los trabajos que existen (sin SIN CLASIFICAR)
+    _mapaProyectos(desc, fotos) {
+      const existen = new Set();
+      fotos.forEach(f => { if (f.trabajo !== SIN_CLASIFICAR) existen.add(f.trabajo); });
+      const m = new Map();
+      desc.forEach((d, t) => { if (existen.has(t) && d) m.set(t, d); });
+      return m;
+    }
+
+    _cambiosProyectos() {
+      const antes = this._mapaProyectos(this._descOrig, this._orig);
+      const ahora = this._mapaProyectos(this._desc, this._fotos);
+      let n = 0;
+      new Set([...antes.keys(), ...ahora.keys()]).forEach(t => { if (antes.get(t) !== ahora.get(t)) n++; });
+      return { n, lista: [...ahora].map(([trabajo, descripcion]) => ({ trabajo, descripcion })) };
     }
 
     /* ---------- Acciones ---------- */
@@ -382,6 +473,10 @@ input[type=text]{width:130px}
     _clickLista(e) {
       const star = e.target.closest('.star');
       if (star) { this._toggleTop(star.closest('.t').getAttribute('data-id')); return; }
+      const ed = e.target.closest('.ed');
+      if (ed) { this._abrirEditor('foto', ed.closest('.t').getAttribute('data-id')); return; }
+      const desc = e.target.closest('.desc');
+      if (desc) { this._abrirEditor('trabajo', desc.getAttribute('data-t')); return; }
       const img = e.target.closest('.t-img');
       if (img) {
         const id = img.closest('.t').getAttribute('data-id');
@@ -411,6 +506,10 @@ input[type=text]{width:130px}
       if (!nuevo || nuevo === viejo) { this._renombrando = ''; this._render(); return; }
       const existe = [...this._fotos.values()].some(f => f.trabajo === nuevo);
       this._fotos.forEach(f => { if (f.trabajo === viejo) f.trabajo = nuevo; });
+      if (this._desc.has(viejo)) {
+        if (!this._desc.get(nuevo)) this._desc.set(nuevo, this._desc.get(viejo));
+        this._desc.delete(viejo);
+      }
       if (this._filtro === viejo) this._filtro = nuevo;
       this._renombrando = '';
       this._estado({ tipo: 'info', texto: existe ? `${viejo} unido a ${nuevo}. Falta guardar.` : `${viejo} ahora se llama ${nuevo}. Falta guardar.` });
@@ -430,11 +529,65 @@ input[type=text]{width:130px}
 
     _guardar() {
       const cambios = this._cambios();
-      if (!cambios.length || this._guardando) return;
+      const proy = this._cambiosProyectos();
+      const total = cambios.length + proy.n;
+      if (!total || this._guardando) return;
       this._guardando = true;
-      this._estado({ tipo: 'info', texto: `Guardando ${cambios.length} cambio${cambios.length === 1 ? '' : 's'}…` });
+      this._estado({ tipo: 'info', texto: `Guardando ${total} cambio${total === 1 ? '' : 's'}…` });
       this._actualizarBarra();
-      this.dispatchEvent(new CustomEvent('mgGuardar', { detail: { cambios } }));
+      this.dispatchEvent(new CustomEvent('mgGuardar', { detail: { cambios, proyectos: proy.n ? proy.lista : null } }));
+    }
+
+    /* ---------- Editor de descripciones ---------- */
+    _abrirEditor(tipo, clave) {
+      const dlg = this._$('.dlg');
+      const img = this._$('.dlg-img');
+      const tira = this._$('.dlg-tira');
+      const area = this._$('.dlg textarea');
+      if (tipo === 'foto') {
+        const f = this._fotos.get(clave);
+        if (!f) return;
+        this._$('#dlg-t').textContent = `Descripción de la foto ${f.numero}`;
+        this._$('.dlg-s').textContent = f.trabajo;
+        img.src = thumbUrl(f.imagen, 800, 'fit');
+        img.hidden = false;
+        tira.hidden = true;
+        tira.innerHTML = '';
+        area.value = f.descripcion;
+        area.placeholder = 'Qué se ve en la foto: espacio, materiales, detalle…';
+      } else {
+        const fotos = [...this._fotos.values()].filter(f => f.trabajo === clave);
+        this._$('#dlg-t').textContent = `Descripción de ${clave}`;
+        this._$('.dlg-s').textContent = `${fotos.length} foto${fotos.length === 1 ? '' : 's'}`;
+        img.hidden = true;
+        img.removeAttribute('src');
+        tira.innerHTML = fotos.slice(0, 12).map(f => `<img src="${esc(thumbUrl(f.imagen, 128))}" alt="" loading="lazy">`).join('');
+        tira.hidden = false;
+        area.value = this._desc.get(clave) || '';
+        area.placeholder = 'Descripción del proyecto: tipo de espacio, encargo, ubicación, enfoque…';
+      }
+      this._editando = { tipo, clave };
+      dlg.hidden = false;
+      area.focus();
+    }
+
+    _cerrarEditor() {
+      this._editando = null;
+      this._$('.dlg').hidden = true;
+    }
+
+    _aceptarEditor() {
+      const ed = this._editando;
+      if (!ed) return;
+      const valor = str(this._$('.dlg textarea').value);
+      if (ed.tipo === 'foto') {
+        const f = this._fotos.get(ed.clave);
+        if (f) f.descripcion = valor;
+      } else if (valor) this._desc.set(ed.clave, valor);
+      else this._desc.delete(ed.clave);
+      this._cerrarEditor();
+      this._estado({ tipo: 'info', texto: 'Descripción actualizada. Falta guardar.' });
+      this._render();
     }
 
     /* ---------- Pintado ---------- */
@@ -465,6 +618,7 @@ input[type=text]{width:130px}
         + `<img src="${esc(thumbUrl(f.imagen))}" alt="" loading="lazy" decoding="async" draggable="false"></button>`
         + `<span class="num">${esc(f.numero)}</span>${pos}`
         + `<button type="button" class="star" aria-pressed="${f.top25}"${lleno ? ' disabled' : ''} title="${f.top25 ? 'Quitar del Top' : 'Añadir al Top'}" aria-label="${f.top25 ? 'Quitar del Top' : 'Añadir al Top'} la foto ${esc(f.numero)}">${ICON_STAR}</button>`
+        + `<button type="button" class="ed${f.descripcion ? ' con' : ''}" title="${f.descripcion ? 'Editar descripción' : 'Añadir descripción'}" aria-label="Descripción de la foto ${esc(f.numero)}">${ICON_EDIT}</button>`
         + `<span class="chk">${ICON_CHECK}</span></div>`;
     }
 
@@ -481,9 +635,11 @@ input[type=text]{width:130px}
           ? `<form data-t="${esc(t.nombre)}"><input type="text" value="${esc(t.nombre)}" aria-label="Nuevo nombre"><button type="submit" class="btn pri">Aceptar</button><button type="button" class="btn can">Cancelar</button></form>`
           : `<h3>${esc(t.nombre)}</h3><span class="n">${t.n} foto${t.n === 1 ? '' : 's'}</span>`
             + `<button type="button" class="btn mini selt" data-t="${esc(t.nombre)}">Seleccionar todas</button>`
-            + `<button type="button" class="btn mini ren" data-t="${esc(t.nombre)}">Renombrar</button>`;
+            + `<button type="button" class="btn mini ren" data-t="${esc(t.nombre)}">Renombrar</button>`
+            + (t.nombre === SIN_CLASIFICAR ? '' : `<button type="button" class="btn mini desc" data-t="${esc(t.nombre)}">${this._desc.get(t.nombre) ? 'Editar descripción' : 'Añadir descripción'}</button>`);
+        const d = t.nombre === SIN_CLASIFICAR ? '' : (this._desc.get(t.nombre) || '');
         const tarjetas = fotos.filter(f => f.trabajo === t.nombre).map(f => this._tarjeta(f)).join('');
-        return `<section class="sec" data-sec="${esc(t.nombre)}"><div class="sec-h">${cab}</div><div class="rej">${tarjetas}</div></section>`;
+        return `<section class="sec" data-sec="${esc(t.nombre)}"><div class="sec-h">${cab}</div>${d ? `<p class="sec-d">${esc(d)}</p>` : ''}<div class="rej">${tarjetas}</div></section>`;
       }).join('');
       this._lista.innerHTML = topSec + secs;
       const inp = this._lista.querySelector('form input');
@@ -536,7 +692,7 @@ input[type=text]{width:130px}
     }
 
     _actualizarBarra() {
-      const n = this._cambios().length;
+      const n = this._cambios().length + this._cambiosProyectos().n;
       const gua = this._$('.gua');
       gua.disabled = n === 0 || this._guardando;
       gua.textContent = n ? `Guardar cambios (${n})` : 'Guardar cambios';
