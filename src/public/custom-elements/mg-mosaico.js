@@ -1,5 +1,7 @@
 /* =====================================================================
-   mg-mosaico.js — v1.12.0 — 28/11/2026
+   mg-mosaico.js — v1.13.0 — 28/11/2026
+   v1.13.0: botón "Copiar texto" en la ventana de compartir (entradilla + descripción +
+            hashtags) para pegarlo donde la red no lo recoge (historias, reels…)
    v1.12.0: hashtags al final del texto para redes (labels.shareTags); WhatsApp sin hashtags
    v1.11.0: el texto para redes (menú del móvil y descripción copiada) empieza con una
             entradilla común (labels.sharePost)
@@ -40,7 +42,7 @@
             mgOpen  { id, index }   se abre un proyecto
             mgLink  { id, link }    clic en el CTA del visor (solo con config.linkMode = 'event')
             mgShare { id, index, numero, red }   se comparte una foto (config.share)
-                    red: 'whatsapp' | 'facebook' | 'linkedin' | 'nativo' | 'copiar'
+                    red: 'whatsapp' | 'facebook' | 'linkedin' | 'nativo' | 'texto' | 'copiar'
    ---------------------------------------------------------------------
    Contrato de cada item (lo construye el page code a partir del CMS):
      id        string    obligatorio
@@ -70,7 +72,7 @@
   'use strict';
 
   const TAG = 'mg-mosaico';
-  const VERSION = '1.12.0';
+  const VERSION = '1.13.0';
   if (typeof window === 'undefined' || !window.customElements || customElements.get(TAG)) return;
 
   /* ---------- Valores por defecto (todos sobrescribibles con el atributo config) ---------- */
@@ -121,6 +123,8 @@
       shareNative: 'Facebook, Instagram, LinkedIn…',
       shareCopy: 'Copiar enlace',
       shareCopied: 'Enlace copiado',
+      shareCopyText: 'Copiar texto',
+      shareCopiedText: 'Texto copiado',
       sharePaste: 'Descripción copiada: pégala en el texto de tu publicación.',
       sharePost: 'Un trabajo de la interiorista Marisa Gutiérrez',
       shareTags: '#interiorismo #decoracion #arquitecturadeinteriores #diseñodeinteriores #diseño #interiordesign #MarisaGutierrez'
@@ -146,6 +150,7 @@
     fb: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.5V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.4H8v3h2.6V21z"/></svg>',
     li: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4.5 9h3v11h-3zM6 3.8a1.75 1.75 0 1 1 0 3.5 1.75 1.75 0 0 1 0-3.5zM10 9h2.9v1.5h.04c.4-.76 1.38-1.56 2.84-1.56 3.04 0 3.6 2 3.6 4.6V20h-3v-5.6c0-1.34-.02-3.06-1.86-3.06-1.87 0-2.15 1.46-2.15 2.96V20H10z"/></svg>',
     ig: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/></svg>',
+    text: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 6h14M5 10h14M5 14h10M5 18h7"/></svg>',
     link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>'
   };
 
@@ -430,7 +435,7 @@ h2{margin:0 40px 14px 0;font-family:var(--ft);font-weight:400;font-size:20px;lin
 .op [data-r=facebook] i{background:#1877f2}
 .op [data-r=linkedin] i{background:#0a66c2}
 .op [data-r=nativo] i{background:linear-gradient(45deg,#f9a825,#e1306c 55%,#833ab4)}
-.op [data-r=copiar] i{background:var(--ink)}
+.op [data-r=copiar] i,.op [data-r=texto] i{background:var(--ink)}
 .nota{margin:12px 0 0;padding:10px 12px;font-size:13px;line-height:1.45;color:var(--ink);background:rgba(0,0,0,.05);border-radius:4px}
 .x:focus-visible,.op button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.sh,.box{transition:none}.box{transform:none}}`;
@@ -732,6 +737,7 @@ button svg{display:block;width:14px;height:14px}
       <button type="button" data-r="facebook"><i>${ICON.fb}</i><span>Facebook</span></button>
       <button type="button" data-r="linkedin"><i>${ICON.li}</i><span>LinkedIn</span></button>
       <button type="button" data-r="nativo"><i>${ICON.share}</i><span></span></button>
+      <button type="button" data-r="texto"><i>${ICON.text}</i><span></span></button>
       <button type="button" data-r="copiar"><i>${ICON.link}</i><span></span></button>
     </div>
     <p class="nota" role="status" hidden></p>
@@ -763,6 +769,7 @@ button svg{display:block;width:14px;height:14px}
       this.r.querySelector('#sh-t').textContent = L.shareTitle;
       this.r.querySelector('[data-r="nativo"] span').textContent = L.shareNative;
       this.r.querySelector('[data-r="copiar"] span').textContent = L.shareCopy;
+      this.r.querySelector('[data-r="texto"] span').textContent = L.shareCopyText;
       // Móvil: un solo botón para las redes (el menú del teléfono abre la app con sesión);
       // ordenador: Facebook y LinkedIn por su web
       const movil = esMovil();
@@ -830,13 +837,15 @@ button svg{display:block;width:14px;height:14px}
           ? { files: [d.file], text: [post, d.link].filter(Boolean).join('\n\n') }
           : { title: L.shareTitle, text: post, url: d.link };
         navigator.share(datos).catch(() => {});
-      } else if (red === 'copiar') {
-        const span = this.r.querySelector('[data-r="copiar"] span');
-        const ok = () => { span.textContent = L.shareCopied; setTimeout(() => { span.textContent = L.shareCopy; }, 2000); };
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(d.link).then(ok).catch(() => {});
+      } else if (red === 'copiar' || red === 'texto') {
+        const valor = red === 'copiar' ? d.link : post;
+        const span = this.r.querySelector(`[data-r="${red}"] span`);
+        const antes = red === 'copiar' ? L.shareCopy : L.shareCopyText;
+        const ok = () => { span.textContent = red === 'copiar' ? L.shareCopied : L.shareCopiedText; setTimeout(() => { span.textContent = antes; }, 2000); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(valor).then(ok).catch(() => {});
         else {
           const ta = document.createElement('textarea');
-          ta.value = d.link;
+          ta.value = valor;
           ta.style.cssText = 'position:fixed;opacity:0;';
           document.body.appendChild(ta);
           ta.select();
