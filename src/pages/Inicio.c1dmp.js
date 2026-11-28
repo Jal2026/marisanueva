@@ -1,5 +1,7 @@
 // =====================================================
-// PAGE CODE — Inicio v1.9.0 — 28/11/2026
+// PAGE CODE — Inicio v1.10.0 — 28/11/2026
+// v1.10.0: en la tarjeta de Facebook/LinkedIn el título es la descripción de la foto
+//          (Facebook no enseña og:description en el móvil); aviso para pegar la descripción
 // v1.9.0: el visor muestra la descripción de cada foto y la del trabajo
 //         (CMS "Trabajos Web v3 — Proyectos", TrabajosWebV3Proyectos)
 // v1.8.0: compartir con ventana (WhatsApp, Facebook, LinkedIn, Instagram y más, Copiar enlace);
@@ -14,7 +16,7 @@
 // v1.3.0: filas al cargar → escritorio 6, móvil 9
 // v1.2.0: filas al cargar → escritorio 4, móvil 7
 // v1.1.0: breakpoints del mosaico alineados con Studio (1001 / 751)
-// Mosaico de trabajos → custom element mg-mosaico v1.7.0
+// Mosaico de trabajos → custom element mg-mosaico v1.8.0
 // -----------------------------------------------------
 // Archivo:   src/pages/Inicio.c1dmp.js
 // Elemento:  Custom Element · ID: mosaico · Tag: mg-mosaico
@@ -29,7 +31,7 @@ import wixLocationFrontend from 'wix-location-frontend';
 import wixWindowFrontend from 'wix-window-frontend';
 import wixSeoFrontend from 'wix-seo-frontend';
 
-const TAG = '[Inicio v1.9.0]';
+const TAG = '[Inicio v1.10.0]';
 const PARAM_FOTO = 'foto';
 const EL = '#mosaico';
 const COL_TRABAJOS = 'TrabajosWebV3';
@@ -53,6 +55,7 @@ const LABELS = {
     shareNative: 'Instagram y más',
     shareCopy: 'Copiar enlace',
     shareCopied: 'Enlace copiado',
+    sharePaste: 'Descripción copiada: pégala en el texto de tu publicación.',
     alt: 'Proyecto de interiorismo de Marisa Gutiérrez'
   },
   en: {
@@ -71,6 +74,7 @@ const LABELS = {
     shareNative: 'Instagram and more',
     shareCopy: 'Copy link',
     shareCopied: 'Link copied',
+    sharePaste: 'Description copied: paste it into your post.',
     alt: 'Interior design project by Marisa Gutiérrez'
   }
 };
@@ -193,12 +197,15 @@ function esc(v) {
 async function etiquetasFoto(fila, labels) {
   const nombre = nombrePublico(fila.trabajo);
   const titulo = nombre ? `${nombre} · Marisa Gutiérrez` : labels.alt;
-  const descripcion = limpio(fila.descripcion) || labels.alt;
+  const desc = limpio(fila.descripcion);
+  // Facebook en el móvil solo enseña el título: con descripción, el título es la descripción
+  const ogTitulo = desc || titulo;
+  const ogDescripcion = desc ? titulo : labels.alt;
   try {
     await wixSeoFrontend.setMetaTags([
-      { name: 'description', content: descripcion },
-      { property: 'og:title', content: titulo },
-      { property: 'og:description', content: descripcion },
+      { name: 'description', content: desc || labels.alt },
+      { property: 'og:title', content: ogTitulo },
+      { property: 'og:description', content: ogDescripcion },
       { property: 'og:image', content: limpio(fila.imagen) },
       { property: 'og:url', content: wixLocationFrontend.url },
       { property: 'og:type', content: 'website' },

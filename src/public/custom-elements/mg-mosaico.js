@@ -1,5 +1,7 @@
 /* =====================================================================
-   mg-mosaico.js — v1.7.0 — 28/11/2026
+   mg-mosaico.js — v1.8.0 — 28/11/2026
+   v1.8.0: Facebook y LinkedIn no dejan escribir el texto del post desde la web: al pulsarlos
+           se copia la descripción de la foto y se avisa para pegarla (labels.sharePaste)
    v1.7.0: el visor muestra la descripción de la foto que se está viendo (item.descs)
            encima del texto del proyecto (item.text)
    v1.6.0: el botón de compartir abre una ventana con WhatsApp, Facebook, LinkedIn,
@@ -58,7 +60,7 @@
   'use strict';
 
   const TAG = 'mg-mosaico';
-  const VERSION = '1.7.0';
+  const VERSION = '1.8.0';
   if (typeof window === 'undefined' || !window.customElements || customElements.get(TAG)) return;
 
   /* ---------- Valores por defecto (todos sobrescribibles con el atributo config) ---------- */
@@ -108,7 +110,8 @@
       shareMore: 'Más proyectos en',
       shareNative: 'Instagram y más',
       shareCopy: 'Copiar enlace',
-      shareCopied: 'Enlace copiado'
+      shareCopied: 'Enlace copiado',
+      sharePaste: 'Descripción copiada: pégala en el texto de tu publicación.'
     }
   };
 
@@ -416,6 +419,7 @@ h2{margin:0 40px 14px 0;font-family:var(--ft);font-weight:400;font-size:20px;lin
 .op [data-r=linkedin] i{background:#0a66c2}
 .op [data-r=nativo] i{background:linear-gradient(45deg,#f9a825,#e1306c 55%,#833ab4)}
 .op [data-r=copiar] i{background:var(--ink)}
+.nota{margin:12px 0 0;padding:10px 12px;font-size:13px;line-height:1.45;color:var(--ink);background:rgba(0,0,0,.05);border-radius:4px}
 .x:focus-visible,.op button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.sh,.box{transition:none}.box{transform:none}}`;
 
@@ -715,6 +719,7 @@ button svg{display:block;width:14px;height:14px}
       <button type="button" data-r="nativo"><i>${ICON.ig}</i><span></span></button>
       <button type="button" data-r="copiar"><i>${ICON.link}</i><span></span></button>
     </div>
+    <p class="nota" role="status" hidden></p>
   </div>
 </div>`;
       document.body.appendChild(h);
@@ -755,6 +760,9 @@ button svg{display:block;width:14px;height:14px}
       const p = this.r.querySelector('.pv p');
       p.textContent = d.desc;
       p.hidden = !d.desc;
+      const nota = this.r.querySelector('.nota');
+      nota.textContent = '';
+      nota.hidden = true;
       this.lock = [document.documentElement.style.overflow, document.body.style.overflow];
       document.documentElement.style.overflow = 'hidden';
       document.body.style.overflow = 'hidden';
@@ -781,9 +789,18 @@ button svg{display:block;width:14px;height:14px}
         if (w) w.opener = null;
         else window.location.href = url;
       };
+      // Facebook y LinkedIn no aceptan texto del post: se copia la descripción para pegarla
+      const copiarDesc = () => {
+        if (!d.desc || !(navigator.clipboard && navigator.clipboard.writeText)) return;
+        navigator.clipboard.writeText(d.desc).then(() => {
+          const nota = this.r.querySelector('.nota');
+          nota.textContent = L.sharePaste;
+          nota.hidden = false;
+        }).catch(() => {});
+      };
       if (red === 'whatsapp') abrir('https://wa.me/?text=' + encodeURIComponent(d.texto));
-      else if (red === 'facebook') abrir('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(d.link));
-      else if (red === 'linkedin') abrir('https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(d.link));
+      else if (red === 'facebook') { copiarDesc(); abrir('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(d.link)); }
+      else if (red === 'linkedin') { copiarDesc(); abrir('https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(d.link)); }
       else if (red === 'nativo') {
         const datos = d.file ? { files: [d.file], text: d.texto } : { title: L.shareTitle, text: d.texto };
         navigator.share(datos).catch(() => {});
