@@ -1,5 +1,7 @@
 /* =====================================================================
-   mg-mosaico.js — v1.8.0 — 28/11/2026
+   mg-mosaico.js — v1.9.0 — 28/11/2026
+   v1.9.0: en el móvil, Facebook y LinkedIn se comparten por el menú del teléfono (abre la app
+           con la sesión iniciada) con la foto, la descripción y el enlace; en ordenador, la web
    v1.8.0: Facebook y LinkedIn no dejan escribir el texto del post desde la web: al pulsarlos
            se copia la descripción de la foto y se avisa para pegarla (labels.sharePaste)
    v1.7.0: el visor muestra la descripción de la foto que se está viendo (item.descs)
@@ -60,7 +62,7 @@
   'use strict';
 
   const TAG = 'mg-mosaico';
-  const VERSION = '1.8.0';
+  const VERSION = '1.9.0';
   if (typeof window === 'undefined' || !window.customElements || customElements.get(TAG)) return;
 
   /* ---------- Valores por defecto (todos sobrescribibles con el atributo config) ---------- */
@@ -798,9 +800,19 @@ button svg{display:block;width:14px;height:14px}
           nota.hidden = false;
         }).catch(() => {});
       };
+      // Móvil: el menú de compartir del teléfono abre la app de la red con la sesión iniciada
+      const movil = !!navigator.share && !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      const porMenu = web => {
+        const datos = d.file
+          ? { files: [d.file], text: [d.desc, d.link].filter(Boolean).join('\n\n') }
+          : { title: L.shareTitle, text: d.desc, url: d.link };
+        navigator.share(datos).catch(err => { if (!err || err.name !== 'AbortError') abrir(web); });
+      };
+      const fb = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(d.link);
+      const li = 'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(d.link);
       if (red === 'whatsapp') abrir('https://wa.me/?text=' + encodeURIComponent(d.texto));
-      else if (red === 'facebook') { copiarDesc(); abrir('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(d.link)); }
-      else if (red === 'linkedin') { copiarDesc(); abrir('https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(d.link)); }
+      else if (red === 'facebook') { copiarDesc(); if (movil) porMenu(fb); else abrir(fb); }
+      else if (red === 'linkedin') { copiarDesc(); if (movil) porMenu(li); else abrir(li); }
       else if (red === 'nativo') {
         const datos = d.file ? { files: [d.file], text: d.texto } : { title: L.shareTitle, text: d.texto };
         navigator.share(datos).catch(() => {});
