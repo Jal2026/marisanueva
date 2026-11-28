@@ -1,5 +1,6 @@
 // =====================================================
-// PAGE CODE — Inicio v1.10.1 — 28/11/2026
+// PAGE CODE — Inicio v1.10.2 — 28/11/2026
+// v1.10.2: usa mg-mosaico v1.9.1 (Facebook directo; LinkedIn por el menú del móvil)
 // v1.10.1: usa mg-mosaico v1.9.0 (Facebook y LinkedIn por el menú del móvil)
 // v1.10.0: en la tarjeta de Facebook/LinkedIn el título es la descripción de la foto
 //          (Facebook no enseña og:description en el móvil); aviso para pegar la descripción
@@ -17,7 +18,7 @@
 // v1.3.0: filas al cargar → escritorio 6, móvil 9
 // v1.2.0: filas al cargar → escritorio 4, móvil 7
 // v1.1.0: breakpoints del mosaico alineados con Studio (1001 / 751)
-// Mosaico de trabajos → custom element mg-mosaico v1.9.0
+// Mosaico de trabajos → custom element mg-mosaico v1.9.1
 // -----------------------------------------------------
 // Archivo:   src/pages/Inicio.c1dmp.js
 // Elemento:  Custom Element · ID: mosaico · Tag: mg-mosaico
@@ -32,7 +33,7 @@ import wixLocationFrontend from 'wix-location-frontend';
 import wixWindowFrontend from 'wix-window-frontend';
 import wixSeoFrontend from 'wix-seo-frontend';
 
-const TAG = '[Inicio v1.10.1]';
+const TAG = '[Inicio v1.10.2]';
 const PARAM_FOTO = 'foto';
 const EL = '#mosaico';
 const COL_TRABAJOS = 'TrabajosWebV3';

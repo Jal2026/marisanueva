@@ -1,5 +1,7 @@
 /* =====================================================================
-   mg-mosaico.js — v1.9.0 — 28/11/2026
+   mg-mosaico.js — v1.9.1 — 28/11/2026
+   v1.9.1: Facebook vuelve a abrirse directo (en el móvil lo recoge su app); solo LinkedIn
+           pasa por el menú de compartir del teléfono
    v1.9.0: en el móvil, Facebook y LinkedIn se comparten por el menú del teléfono (abre la app
            con la sesión iniciada) con la foto, la descripción y el enlace; en ordenador, la web
    v1.8.0: Facebook y LinkedIn no dejan escribir el texto del post desde la web: al pulsarlos
@@ -62,7 +64,7 @@
   'use strict';
 
   const TAG = 'mg-mosaico';
-  const VERSION = '1.9.0';
+  const VERSION = '1.9.1';
   if (typeof window === 'undefined' || !window.customElements || customElements.get(TAG)) return;
 
   /* ---------- Valores por defecto (todos sobrescribibles con el atributo config) ---------- */
@@ -811,7 +813,7 @@ button svg{display:block;width:14px;height:14px}
       const fb = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(d.link);
       const li = 'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(d.link);
       if (red === 'whatsapp') abrir('https://wa.me/?text=' + encodeURIComponent(d.texto));
-      else if (red === 'facebook') { copiarDesc(); if (movil) porMenu(fb); else abrir(fb); }
+      else if (red === 'facebook') { copiarDesc(); abrir(fb); }
       else if (red === 'linkedin') { copiarDesc(); if (movil) porMenu(li); else abrir(li); }
       else if (red === 'nativo') {
         const datos = d.file ? { files: [d.file], text: d.texto } : { title: L.shareTitle, text: d.texto };
