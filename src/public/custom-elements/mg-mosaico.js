@@ -1,5 +1,7 @@
 /* =====================================================================
-   mg-mosaico.js — v1.10.0 — 28/11/2026
+   mg-mosaico.js — v1.11.0 — 28/11/2026
+   v1.11.0: el texto para redes (menú del móvil y descripción copiada) empieza con una
+            entradilla común (labels.sharePost)
    v1.10.0: en el móvil la ventana queda en WhatsApp + "Facebook, Instagram, LinkedIn…"
             (menú del teléfono con foto, descripción y enlace) + Copiar enlace;
             en ordenador, WhatsApp + Facebook + LinkedIn (web) + Copiar enlace
@@ -67,7 +69,7 @@
   'use strict';
 
   const TAG = 'mg-mosaico';
-  const VERSION = '1.10.0';
+  const VERSION = '1.11.0';
   if (typeof window === 'undefined' || !window.customElements || customElements.get(TAG)) return;
 
   /* ---------- Valores por defecto (todos sobrescribibles con el atributo config) ---------- */
@@ -118,7 +120,8 @@
       shareNative: 'Facebook, Instagram, LinkedIn…',
       shareCopy: 'Copiar enlace',
       shareCopied: 'Enlace copiado',
-      sharePaste: 'Descripción copiada: pégala en el texto de tu publicación.'
+      sharePaste: 'Descripción copiada: pégala en el texto de tu publicación.',
+      sharePost: 'Un trabajo de la interiorista Marisa Gutiérrez'
     }
   };
 
@@ -805,9 +808,11 @@ button svg{display:block;width:14px;height:14px}
         else window.location.href = url;
       };
       // Facebook y LinkedIn no aceptan texto del post: se copia la descripción para pegarla
+      // Texto para redes: entradilla común + descripción de la foto
+      const post = [str(L.sharePost), d.desc].filter(Boolean).join('\n\n');
       const copiarDesc = () => {
-        if (!d.desc || !(navigator.clipboard && navigator.clipboard.writeText)) return;
-        navigator.clipboard.writeText(d.desc).then(() => {
+        if (!post || !(navigator.clipboard && navigator.clipboard.writeText)) return;
+        navigator.clipboard.writeText(post).then(() => {
           const nota = this.r.querySelector('.nota');
           nota.textContent = L.sharePaste;
           nota.hidden = false;
@@ -820,8 +825,8 @@ button svg{display:block;width:14px;height:14px}
         // Menú del teléfono: foto + descripción + enlace; la descripción queda copiada (Instagram no la recoge)
         copiarDesc();
         const datos = d.file
-          ? { files: [d.file], text: [d.desc, d.link].filter(Boolean).join('\n\n') }
-          : { title: L.shareTitle, text: d.desc, url: d.link };
+          ? { files: [d.file], text: [post, d.link].filter(Boolean).join('\n\n') }
+          : { title: L.shareTitle, text: post, url: d.link };
         navigator.share(datos).catch(() => {});
       } else if (red === 'copiar') {
         const span = this.r.querySelector('[data-r="copiar"] span');
