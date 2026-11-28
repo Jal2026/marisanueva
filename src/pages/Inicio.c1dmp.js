@@ -1,29 +1,31 @@
 // =====================================================
-// PAGE CODE — Inicio v1.6.0 — 25/11/2026
+// PAGE CODE — Inicio v1.7.0 — 28/11/2026
+// v1.7.0: datos desde "Trabajos Web v3" (una ficha por foto, agrupadas por trabajo);
+//         Top 25 primero en su orden y el resto aleatorio; botón de WhatsApp en cada miniatura;
+//         los nombres provisionales (TRABAJO1…, SIN CLASIFICAR) no se muestran en la web
 // v1.6.0: carga continua sin tope ni "Ver más" + botón flotante "Ir al final"
 // v1.5.0: una miniatura por foto, orden aleatorio, 2 cargas automáticas al bajar antes de "Ver más"
 // v1.4.0: sin botón "Explorar proyecto" (no se pasa link al visor)
 // v1.3.0: filas al cargar → escritorio 6, móvil 9
 // v1.2.0: filas al cargar → escritorio 4, móvil 7
 // v1.1.0: breakpoints del mosaico alineados con Studio (1001 / 751)
-// Mosaico de trabajos → custom element mg-mosaico v1.3.0
+// Mosaico de trabajos → custom element mg-mosaico v1.5.0
 // -----------------------------------------------------
 // Archivo:   src/pages/Inicio.c1dmp.js
 // Elemento:  Custom Element · ID: mosaico · Tag: mg-mosaico
 //            Source: Velo file → public/custom-elements/mg-mosaico.js
-// Datos:     CMS "Trabajos Web v2" (Import1)
-//            proyecto, subCategoria, ubicacion, descripcion,
-//            imagenDePortada, galeria1, orden, visible,
-//            enPortada, trabajosItem
+// Datos:     CMS "Trabajos Web v3" (TrabajosWebV3)
+//            numero, imagen, trabajo, top25, ordenTop
 // =====================================================
 
 import wixData from 'wix-data';
 import wixLocationFrontend from 'wix-location-frontend';
 import wixWindowFrontend from 'wix-window-frontend';
 
-const TAG = '[Inicio v1.6.0]';
+const TAG = '[Inicio v1.7.0]';
 const EL = '#mosaico';
-const COL_TRABAJOS = 'Import1';
+const COL_TRABAJOS = 'TrabajosWebV3';
+const SIN_CLASIFICAR = 'SIN CLASIFICAR';
 
 const LABELS = {
   es: {
@@ -34,7 +36,11 @@ const LABELS = {
     next: 'Imagen siguiente',
     prevItem: 'Proyecto anterior',
     nextItem: 'Proyecto siguiente',
-    skip: 'Ir al final'
+    skip: 'Ir al final',
+    share: 'Compartir por WhatsApp',
+    shareText: 'Hola, quizás te interese este trabajo de la interiorista Marisa Gutiérrez:',
+    shareMore: 'Más proyectos en',
+    alt: 'Proyecto de interiorismo de Marisa Gutiérrez'
   },
   en: {
     more: 'More projects',
@@ -44,13 +50,18 @@ const LABELS = {
     next: 'Next image',
     prevItem: 'Previous project',
     nextItem: 'Next project',
-    skip: 'Skip to end'
+    skip: 'Skip to end',
+    share: 'Share on WhatsApp',
+    shareText: 'Hi, you might like this project by interior designer Marisa Gutiérrez:',
+    shareMore: 'More projects at',
+    alt: 'Interior design project by Marisa Gutiérrez'
   }
 };
 
 $w.onReady(async function () {
   const el = $w(EL);
   const lang = wixWindowFrontend.multilingual.currentLanguage || 'es';
+  const labels = LABELS[lang] || LABELS.es;
 
   el.setAttribute('config', JSON.stringify({
     linkMode: 'event',
@@ -60,7 +71,8 @@ $w.onReady(async function () {
     shuffle: true,
     autoLoad: -1,
     skip: true,
-    labels: LABELS[lang] || LABELS.es
+    share: true,
+    labels
   }));
 
   el.on('mgLink', (event) => {
@@ -70,10 +82,10 @@ $w.onReady(async function () {
 
   try {
     const res = await wixData.query(COL_TRABAJOS)
-      .eq('visible', true)
+      .ascending('numero')
       .limit(1000)
       .find();
-    const items = ordenar(res.items).map(aItem).filter(Boolean);
+    const items = agrupar(res.items, labels.alt);
     el.setAttribute('items', JSON.stringify(items));
     el.seoMarkup = seo(items);
   } catch (err) {
@@ -89,41 +101,51 @@ function limpio(v) {
   return (v === undefined || v === null) ? '' : String(v).trim();
 }
 
-// enPortada primero → orden numérico ascendente → orden de la consulta
-function ordenar(rows) {
-  return rows
-    .map((r, i) => ({ r, i }))
-    .sort((a, b) => {
-      const pa = a.r.enPortada === true ? 0 : 1;
-      const pb = b.r.enPortada === true ? 0 : 1;
-      if (pa !== pb) return pa - pb;
-      const oa = typeof a.r.orden === 'number' ? a.r.orden : Infinity;
-      const ob = typeof b.r.orden === 'number' ? b.r.orden : Infinity;
-      if (oa !== ob) return oa < ob ? -1 : 1;
-      return a.i - b.i;
-    })
-    .map(x => x.r);
+// Los nombres provisionales no se publican: TRABAJO1…, SIN CLASIFICAR
+function nombrePublico(trabajo) {
+  const t = limpio(trabajo);
+  if (!t || t.toUpperCase() === SIN_CLASIFICAR || /^TRABAJO\s*\d+$/i.test(t)) return '';
+  return t;
 }
 
-function aItem(r) {
-  const galeria = Array.isArray(r.galeria1)
-    ? r.galeria1
-      .filter(g => g && g.type === 'image' && typeof g.src === 'string' && g.src)
-      .map(g => g.src)
-    : [];
-  const cover = r.imagenDePortada || galeria[0];
-  if (!cover) return null;
-  const proyecto = limpio(r.proyecto);
-  return {
-    id: r._id,
-    title: proyecto,
-    subtitle: [limpio(r.subCategoria), limpio(r.ubicacion)].filter(Boolean).join(' · '),
-    text: limpio(r.descripcion),
-    cover,
-    images: galeria,
-    pinned: r.enPortada === true,
-    alt: proyecto
-  };
+// TRABAJO2 antes que TRABAJO10; las fotos sin clasificar, al final
+function compararTrabajos(a, b) {
+  const ma = a.match(/^(.*?)(\d+)$/);
+  const mb = b.match(/^(.*?)(\d+)$/);
+  if (ma && mb && ma[1] === mb[1]) return parseInt(ma[2], 10) - parseInt(mb[2], 10);
+  return a.localeCompare(b, 'es', { sensitivity: 'base' });
+}
+
+// Una ficha por foto → un item por trabajo; cada foto SIN CLASIFICAR es un item propio
+function agrupar(rows, alt) {
+  const grupos = new Map();
+  const sueltas = [];
+  rows.forEach(r => {
+    const src = limpio(r.imagen);
+    if (!src) return;
+    const foto = { src, rank: r.top25 === true && typeof r.ordenTop === 'number' ? r.ordenTop : null };
+    const trabajo = limpio(r.trabajo) || SIN_CLASIFICAR;
+    if (trabajo.toUpperCase() === SIN_CLASIFICAR) {
+      sueltas.push({ id: `foto-${limpio(r.numero) || r._id}`, trabajo, fotos: [foto] });
+      return;
+    }
+    if (!grupos.has(trabajo)) grupos.set(trabajo, { id: `trabajo-${trabajo}`, trabajo, fotos: [] });
+    grupos.get(trabajo).fotos.push(foto);
+  });
+  const ordenados = [...grupos.keys()].sort(compararTrabajos).map(k => grupos.get(k)).concat(sueltas);
+  return ordenados.map(g => {
+    const title = nombrePublico(g.trabajo);
+    return {
+      id: g.id,
+      title,
+      subtitle: '',
+      text: '',
+      cover: g.fotos[0].src,
+      images: g.fotos.map(f => f.src),
+      ranks: g.fotos.map(f => f.rank),
+      alt: title || alt
+    };
+  });
 }
 
 function esc(v) {
@@ -131,7 +153,9 @@ function esc(v) {
 }
 
 function seo(items) {
-  return '<ul>' + items.map(it => {
+  const conNombre = items.filter(it => it.title);
+  if (!conNombre.length) return '';
+  return '<ul>' + conNombre.map(it => {
     const name = it.link ? `<a href="${esc(it.link)}">${esc(it.title)}</a>` : esc(it.title);
     return `<li>${name}${it.subtitle ? ' — ' + esc(it.subtitle) : ''}</li>`;
   }).join('') + '</ul>';

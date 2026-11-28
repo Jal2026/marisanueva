@@ -1,5 +1,8 @@
 /* =====================================================================
-   mg-mosaico.js — v1.4.0 — 26/11/2026
+   mg-mosaico.js — v1.5.0 — 28/11/2026
+   v1.5.0: item.ranks → las fotos con rango salen primero, en ese orden (Top), y el resto
+           aleatorio; config.share → botón de WhatsApp en cada miniatura (labels.share,
+           labels.shareText, labels.shareMore); evento mgShare { id, index }
    v1.4.0: el visor se abre siempre en la primera foto del proyecto
    v1.3.0: config.autoLoad = -1 → carga continua sin tope ni "Ver más";
            config.skip → botón flotante "Ir al final" (pausa la carga hasta volver al mosaico);
@@ -17,11 +20,14 @@
    Eventos hacia page code — $w('#mosaico').on('<nombre>', e => e.detail):
             mgOpen  { id, index }   se abre un proyecto
             mgLink  { id, link }    clic en el CTA del visor (solo con config.linkMode = 'event')
+            mgShare { id, index }   clic en el botón de WhatsApp de una miniatura (config.share)
    ---------------------------------------------------------------------
    Contrato de cada item (lo construye el page code a partir del CMS):
      id        string    obligatorio
      cover     string    obligatorio · wix:image://… o https://…
      images    string[]  opcional · galería del visor (la portada se antepone si no está)
+     ranks     number[]  opcional · paralelo a images: posición en el Top (1, 2…) o null;
+                         con config.photos, esas fotos salen primero y en ese orden
      title     string
      subtitle  string    tipo de proyecto, ubicación, año…
      text      string    texto plano; línea en blanco = párrafo nuevo
@@ -40,7 +46,7 @@
   'use strict';
 
   const TAG = 'mg-mosaico';
-  const VERSION = '1.4.0';
+  const VERSION = '1.5.0';
   if (typeof window === 'undefined' || !window.customElements || customElements.get(TAG)) return;
 
   /* ---------- Valores por defecto (todos sobrescribibles con el atributo config) ---------- */
@@ -53,6 +59,7 @@
     shuffle: false,                                           // true = orden aleatorio en cada carga
     autoLoad: 0,                                              // cargas automáticas al bajar antes de mostrar "Ver más" · -1 = sin límite
     skip: false,                                              // botón flotante "Ir al final" mientras se recorre el mosaico
+    share: false,                                             // botón de WhatsApp en cada miniatura
     gap:  { wide: 4, desktop: 4, tablet: 3, mobile: 2 },      // px
     ratio: '3/4',                                             // proporción de la miniatura (ancho/alto)
     hover: true,                                              // velo con título al pasar el ratón
@@ -81,7 +88,10 @@
       next: 'Imagen siguiente',
       prevItem: 'Proyecto anterior',
       nextItem: 'Proyecto siguiente',
-      skip: 'Ir al final'
+      skip: 'Ir al final',
+      share: 'Compartir por WhatsApp',
+      shareText: 'Quizás te interese este trabajo de interiorismo:',
+      shareMore: 'Más proyectos en'
     }
   };
 
@@ -98,6 +108,7 @@
     left: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4l-8 8 8 8"/></svg>',
     right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4l8 8-8 8"/></svg>',
     close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>',
+    wa: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 4.54 0 8.24 3.7 8.24 8.24 0 4.55-3.7 8.24-8.24 8.24zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.02-.38.11-.51.11-.11.25-.29.37-.43.12-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.14-1.18-.06-.1-.22-.16-.47-.28z"/></svg>',
     down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15M5 12l7 7 7-7"/></svg>'
   };
 
@@ -206,9 +217,12 @@
       const list = Array.isArray(it.images) ? it.images : [];
       const cover = media(it.cover) || media(list[0]);
       if (!cover) return null;
-      const gal = list.map(media).filter(Boolean);
+      const rk = Array.isArray(it.ranks) ? it.ranks : [];
+      const pares = list.map((x, k) => ({ m: media(x), r: Number.isFinite(rk[k]) ? rk[k] : null })).filter(x => x.m);
       const key = x => x.id || x.url;
-      const images = gal.some(x => key(x) === key(cover)) ? gal : [cover].concat(gal);
+      const conPortada = pares.some(x => key(x.m) === key(cover)) ? pares : [{ m: cover, r: null }].concat(pares);
+      const images = conPortada.map(x => x.m);
+      const ranks = conPortada.map(x => x.r);
       const title = str(it.title);
       return {
         id: str(it.id) || String(i),
@@ -221,7 +235,8 @@
         link: safeLink(it.link),
         alt: str(it.alt) || title,
         cover,
-        images
+        images,
+        ranks
       };
     }).filter(Boolean);
   }
@@ -251,7 +266,13 @@
 *{box-sizing:border-box}
 .mg{--cols:3;--gap:2px;--ratio:3 / 4;font-family:var(--fb,inherit);color:var(--ink)}
 .grid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:var(--gap)}
-.cell{min-width:0}
+.cell{position:relative;min-width:0}
+.share{position:absolute;right:8px;bottom:8px;z-index:5;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;margin:0;padding:0;border:0;border-radius:50%;background:rgba(14,14,16,.42);color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .25s ease}
+.share svg{display:block;width:18px;height:18px}
+.share:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media (hover:hover) and (pointer:fine){.share:hover{background:#25d366}}
+.mg[data-bp="mobile"] .share{right:5px;bottom:5px;width:28px;height:28px}
+.mg[data-bp="mobile"] .share svg{width:15px;height:15px}
 .tile{position:relative;display:block;width:100%;aspect-ratio:var(--ratio);margin:0;padding:0;border:0;border-radius:0;background:var(--ph);overflow:hidden;cursor:pointer;font:inherit;color:inherit;-webkit-tap-highlight-color:transparent;container-type:inline-size}
 .tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .5s ease,transform .7s cubic-bezier(.2,.6,.2,1);-webkit-user-drag:none;user-select:none}
 .tile img.ok{opacity:1}
@@ -636,6 +657,8 @@ button svg{display:block;width:14px;height:14px}
       this._moreBtn = r.querySelector('.more-btn');
       this._sent = r.querySelector('.sent');
       this._grid.addEventListener('click', e => {
+        const sh = e.target.closest('.share');
+        if (sh) { this._share(int(sh.getAttribute('data-i'), -1)); return; }
         const t = e.target.closest('.tile');
         if (t) this._open(int(t.getAttribute('data-i'), -1), t);
       });
@@ -690,13 +713,16 @@ button svg{display:block;width:14px;height:14px}
         if (c.photos === true) it.images.forEach((m, k) => t.push({ p, k }));
         else t.push({ p, k: -1 });
       });
+      const rango = x => (x.k >= 0 ? this._items[x.p].ranks[x.k] : null);
+      const top = t.filter(x => rango(x) !== null).sort((a, b) => rango(a) - rango(b));
+      const resto = t.filter(x => rango(x) === null);
       if (c.shuffle === true) {
-        for (let i = t.length - 1; i > 0; i--) {
+        for (let i = resto.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
-          const x = t[i]; t[i] = t[j]; t[j] = x;
+          const x = resto[i]; resto[i] = resto[j]; resto[j] = x;
         }
       }
-      this._tiles = t;
+      this._tiles = top.concat(resto);
     }
 
     _applyConfig() {
@@ -853,7 +879,23 @@ button svg{display:block;width:14px;height:14px}
         + `<img src="${esc(s.src)}"${s.srcset ? ` srcset="${esc(s.srcset)}" sizes="${this._sizes}"` : ''} data-fb="${esc(m.url)}" alt="${esc(it.alt)}" loading="lazy" decoding="async" draggable="false">`
         + (icons ? `<span class="icons" aria-hidden="true">${icons}</span>` : '')
         + cap + hov
-        + `</button></div>`;
+        + `</button>`
+        + (c.share === true ? `<button type="button" class="share" data-i="${i}" aria-label="${esc(c.labels.share)}" title="${esc(c.labels.share)}">${ICON.wa}</button>` : '')
+        + `</div>`;
+    }
+
+    _share(i) {
+      const t = this._tiles[i];
+      if (!t) return;
+      const L = this._cfg.labels, it = this._items[t.p];
+      const m = t.k >= 0 ? it.images[t.k] : it.cover;
+      const web = window.location.origin + window.location.pathname;
+      const msg = [str(L.shareText), m.url, '', `${str(L.shareMore)} ${web}`.trim()].join('\n');
+      const url = 'https://wa.me/?text=' + encodeURIComponent(msg);
+      const w = window.open(url, '_blank');
+      if (w) w.opener = null;
+      else window.location.href = url;
+      this.dispatchEvent(new CustomEvent('mgShare', { detail: { id: it.id, index: t.p } }));
     }
 
     _open(i, from) {
