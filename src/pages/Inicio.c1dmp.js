@@ -1,5 +1,6 @@
 // =====================================================
-// PAGE CODE — Inicio v1.10.2 — 28/11/2026
+// PAGE CODE — Inicio v1.11.0 — 28/11/2026
+// v1.11.0: en el móvil un solo botón "Facebook, Instagram, LinkedIn…" (mg-mosaico v1.10.0)
 // v1.10.2: usa mg-mosaico v1.9.1 (Facebook directo; LinkedIn por el menú del móvil)
 // v1.10.1: usa mg-mosaico v1.9.0 (Facebook y LinkedIn por el menú del móvil)
 // v1.10.0: en la tarjeta de Facebook/LinkedIn el título es la descripción de la foto
@@ -18,7 +19,7 @@
 // v1.3.0: filas al cargar → escritorio 6, móvil 9
 // v1.2.0: filas al cargar → escritorio 4, móvil 7
 // v1.1.0: breakpoints del mosaico alineados con Studio (1001 / 751)
-// Mosaico de trabajos → custom element mg-mosaico v1.9.1
+// Mosaico de trabajos → custom element mg-mosaico v1.10.0
 // -----------------------------------------------------
 // Archivo:   src/pages/Inicio.c1dmp.js
 // Elemento:  Custom Element · ID: mosaico · Tag: mg-mosaico
@@ -33,7 +34,7 @@ import wixLocationFrontend from 'wix-location-frontend';
 import wixWindowFrontend from 'wix-window-frontend';
 import wixSeoFrontend from 'wix-seo-frontend';
 
-const TAG = '[Inicio v1.10.2]';
+const TAG = '[Inicio v1.11.0]';
 const PARAM_FOTO = 'foto';
 const EL = '#mosaico';
 const COL_TRABAJOS = 'TrabajosWebV3';
@@ -54,7 +55,7 @@ const LABELS = {
     shareTitle: 'Compartir este trabajo',
     shareText: 'Hola, quizás te interese este trabajo de la interiorista Marisa Gutiérrez:',
     shareMore: 'Más proyectos en',
-    shareNative: 'Instagram y más',
+    shareNative: 'Facebook, Instagram, LinkedIn…',
     shareCopy: 'Copiar enlace',
     shareCopied: 'Enlace copiado',
     sharePaste: 'Descripción copiada: pégala en el texto de tu publicación.',
@@ -73,7 +74,7 @@ const LABELS = {
     shareTitle: 'Share this project',
     shareText: 'Hi, you might like this project by interior designer Marisa Gutiérrez:',
     shareMore: 'More projects at',
-    shareNative: 'Instagram and more',
+    shareNative: 'Facebook, Instagram, LinkedIn…',
     shareCopy: 'Copy link',
     shareCopied: 'Link copied',
     sharePaste: 'Description copied: paste it into your post.',

@@ -1,5 +1,8 @@
 /* =====================================================================
-   mg-mosaico.js — v1.9.1 — 28/11/2026
+   mg-mosaico.js — v1.10.0 — 28/11/2026
+   v1.10.0: en el móvil la ventana queda en WhatsApp + "Facebook, Instagram, LinkedIn…"
+            (menú del teléfono con foto, descripción y enlace) + Copiar enlace;
+            en ordenador, WhatsApp + Facebook + LinkedIn (web) + Copiar enlace
    v1.9.1: Facebook vuelve a abrirse directo (en el móvil lo recoge su app); solo LinkedIn
            pasa por el menú de compartir del teléfono
    v1.9.0: en el móvil, Facebook y LinkedIn se comparten por el menú del teléfono (abre la app
@@ -64,7 +67,7 @@
   'use strict';
 
   const TAG = 'mg-mosaico';
-  const VERSION = '1.9.1';
+  const VERSION = '1.10.0';
   if (typeof window === 'undefined' || !window.customElements || customElements.get(TAG)) return;
 
   /* ---------- Valores por defecto (todos sobrescribibles con el atributo config) ---------- */
@@ -112,7 +115,7 @@
       shareTitle: 'Compartir este trabajo',
       shareText: 'Quizás te interese este trabajo de interiorismo:',
       shareMore: 'Más proyectos en',
-      shareNative: 'Instagram y más',
+      shareNative: 'Facebook, Instagram, LinkedIn…',
       shareCopy: 'Copiar enlace',
       shareCopied: 'Enlace copiado',
       sharePaste: 'Descripción copiada: pégala en el texto de tu publicación.'
@@ -695,6 +698,9 @@ button svg{display:block;width:14px;height:14px}
   }
 
   /* ---------- Ventana de compartir ---------- */
+  // Móvil = hay menú de compartir del sistema y pantalla táctil
+  const esMovil = () => !!navigator.share && !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+
   class ShareSheet {
     constructor(owner) {
       this.o = owner;
@@ -720,7 +726,7 @@ button svg{display:block;width:14px;height:14px}
       <button type="button" data-r="whatsapp"><i>${ICON.wa}</i><span>WhatsApp</span></button>
       <button type="button" data-r="facebook"><i>${ICON.fb}</i><span>Facebook</span></button>
       <button type="button" data-r="linkedin"><i>${ICON.li}</i><span>LinkedIn</span></button>
-      <button type="button" data-r="nativo"><i>${ICON.ig}</i><span></span></button>
+      <button type="button" data-r="nativo"><i>${ICON.share}</i><span></span></button>
       <button type="button" data-r="copiar"><i>${ICON.link}</i><span></span></button>
     </div>
     <p class="nota" role="status" hidden></p>
@@ -752,7 +758,12 @@ button svg{display:block;width:14px;height:14px}
       this.r.querySelector('#sh-t').textContent = L.shareTitle;
       this.r.querySelector('[data-r="nativo"] span').textContent = L.shareNative;
       this.r.querySelector('[data-r="copiar"] span').textContent = L.shareCopy;
-      this.r.querySelector('[data-r="nativo"]').hidden = !(navigator.share);
+      // Móvil: un solo botón para las redes (el menú del teléfono abre la app con sesión);
+      // ordenador: Facebook y LinkedIn por su web
+      const movil = esMovil();
+      this.r.querySelector('[data-r="nativo"]').hidden = !movil;
+      this.r.querySelector('[data-r="facebook"]').hidden = movil;
+      this.r.querySelector('[data-r="linkedin"]').hidden = movil;
     }
 
     open(d) {
@@ -802,21 +813,15 @@ button svg{display:block;width:14px;height:14px}
           nota.hidden = false;
         }).catch(() => {});
       };
-      // Móvil: el menú de compartir del teléfono abre la app de la red con la sesión iniciada
-      const movil = !!navigator.share && !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-      const porMenu = web => {
+      if (red === 'whatsapp') abrir('https://wa.me/?text=' + encodeURIComponent(d.texto));
+      else if (red === 'facebook') { copiarDesc(); abrir('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(d.link)); }
+      else if (red === 'linkedin') { copiarDesc(); abrir('https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(d.link)); }
+      else if (red === 'nativo') {
+        // Menú del teléfono: foto + descripción + enlace; la descripción queda copiada (Instagram no la recoge)
+        copiarDesc();
         const datos = d.file
           ? { files: [d.file], text: [d.desc, d.link].filter(Boolean).join('\n\n') }
           : { title: L.shareTitle, text: d.desc, url: d.link };
-        navigator.share(datos).catch(err => { if (!err || err.name !== 'AbortError') abrir(web); });
-      };
-      const fb = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(d.link);
-      const li = 'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(d.link);
-      if (red === 'whatsapp') abrir('https://wa.me/?text=' + encodeURIComponent(d.texto));
-      else if (red === 'facebook') { copiarDesc(); abrir(fb); }
-      else if (red === 'linkedin') { copiarDesc(); if (movil) porMenu(li); else abrir(li); }
-      else if (red === 'nativo') {
-        const datos = d.file ? { files: [d.file], text: d.texto } : { title: L.shareTitle, text: d.texto };
         navigator.share(datos).catch(() => {});
       } else if (red === 'copiar') {
         const span = this.r.querySelector('[data-r="copiar"] span');
