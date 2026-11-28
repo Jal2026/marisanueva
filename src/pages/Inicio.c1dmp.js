@@ -1,5 +1,7 @@
 // =====================================================
-// PAGE CODE — Inicio v1.8.0 — 28/11/2026
+// PAGE CODE — Inicio v1.9.0 — 28/11/2026
+// v1.9.0: el visor muestra la descripción de cada foto y la del trabajo
+//         (CMS "Trabajos Web v3 — Proyectos", TrabajosWebV3Proyectos)
 // v1.8.0: compartir con ventana (WhatsApp, Facebook, LinkedIn, Instagram y más, Copiar enlace);
 //         cada foto lleva su número y descripción; enlace ?foto=012 → abre esa foto en el visor
 //         y pone su imagen y descripción en las etiquetas para redes (og:image, og:description)
@@ -12,13 +14,14 @@
 // v1.3.0: filas al cargar → escritorio 6, móvil 9
 // v1.2.0: filas al cargar → escritorio 4, móvil 7
 // v1.1.0: breakpoints del mosaico alineados con Studio (1001 / 751)
-// Mosaico de trabajos → custom element mg-mosaico v1.6.0
+// Mosaico de trabajos → custom element mg-mosaico v1.7.0
 // -----------------------------------------------------
 // Archivo:   src/pages/Inicio.c1dmp.js
 // Elemento:  Custom Element · ID: mosaico · Tag: mg-mosaico
 //            Source: Velo file → public/custom-elements/mg-mosaico.js
 // Datos:     CMS "Trabajos Web v3" (TrabajosWebV3)
 //            numero, imagen, trabajo, top25, ordenTop, descripcion
+//            CMS "Trabajos Web v3 — Proyectos" (TrabajosWebV3Proyectos): trabajo, descripcion
 // =====================================================
 
 import wixData from 'wix-data';
@@ -26,10 +29,11 @@ import wixLocationFrontend from 'wix-location-frontend';
 import wixWindowFrontend from 'wix-window-frontend';
 import wixSeoFrontend from 'wix-seo-frontend';
 
-const TAG = '[Inicio v1.8.0]';
+const TAG = '[Inicio v1.9.0]';
 const PARAM_FOTO = 'foto';
 const EL = '#mosaico';
 const COL_TRABAJOS = 'TrabajosWebV3';
+const COL_PROYECTOS = 'TrabajosWebV3Proyectos';
 const SIN_CLASIFICAR = 'SIN CLASIFICAR';
 
 const LABELS = {
@@ -95,11 +99,15 @@ $w.onReady(async function () {
   });
 
   try {
-    const res = await wixData.query(COL_TRABAJOS)
-      .ascending('numero')
-      .limit(1000)
-      .find();
-    const items = agrupar(res.items, labels.alt);
+    const [res, proy] = await Promise.all([
+      wixData.query(COL_TRABAJOS).ascending('numero').limit(1000).find(),
+      wixData.query(COL_PROYECTOS).limit(1000).find().catch(err => {
+        console.error(TAG, 'Error cargando descripciones de trabajos:', err);
+        return { items: [] };
+      })
+    ]);
+    const textos = new Map(proy.items.map(p => [limpio(p.trabajo), limpio(p.descripcion)]));
+    const items = agrupar(res.items, labels.alt, textos);
     el.setAttribute('items', JSON.stringify(items));
     el.seoMarkup = seo(items);
 
@@ -139,7 +147,7 @@ function compararTrabajos(a, b) {
 }
 
 // Una ficha por foto → un item por trabajo; cada foto SIN CLASIFICAR es un item propio
-function agrupar(rows, alt) {
+function agrupar(rows, alt, textos) {
   const grupos = new Map();
   const sueltas = [];
   rows.forEach(r => {
@@ -166,7 +174,7 @@ function agrupar(rows, alt) {
       id: g.id,
       title,
       subtitle: '',
-      text: '',
+      text: (textos && textos.get(g.trabajo)) || '',
       cover: g.fotos[0].src,
       images: g.fotos.map(f => f.src),
       ranks: g.fotos.map(f => f.rank),

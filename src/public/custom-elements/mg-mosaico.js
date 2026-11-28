@@ -1,5 +1,7 @@
 /* =====================================================================
-   mg-mosaico.js — v1.6.0 — 28/11/2026
+   mg-mosaico.js — v1.7.0 — 28/11/2026
+   v1.7.0: el visor muestra la descripción de la foto que se está viendo (item.descs)
+           encima del texto del proyecto (item.text)
    v1.6.0: el botón de compartir abre una ventana con WhatsApp, Facebook, LinkedIn,
            "Instagram y más" (menú de compartir del móvil, con la foto) y Copiar enlace;
            item.nums / item.descs paralelos a images (número y descripción de cada foto);
@@ -56,7 +58,7 @@
   'use strict';
 
   const TAG = 'mg-mosaico';
-  const VERSION = '1.6.0';
+  const VERSION = '1.7.0';
   if (typeof window === 'undefined' || !window.customElements || customElements.get(TAG)) return;
 
   /* ---------- Valores por defecto (todos sobrescribibles con el atributo config) ---------- */
@@ -355,6 +357,7 @@ button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
 .info{display:flex;flex-direction:column;padding:44px 38px 32px;overflow-y:auto}
 .sub{margin:0 0 12px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
 .t{margin:0 0 20px;font-family:var(--ft);font-weight:400;font-size:36px;line-height:1.08;color:var(--ink);text-wrap:balance}
+.fd{margin:0 0 18px;font-size:15px;line-height:1.65;color:var(--ink)}
 .tx{font-size:15px;line-height:1.7;color:var(--ink)}
 .tx p{margin:0 0 .9em}
 .foot{margin-top:auto;padding-top:28px;display:flex;flex-direction:column;align-items:flex-start;gap:18px}
@@ -458,6 +461,7 @@ button svg{display:block;width:14px;height:14px}
     <div class="info">
       <p class="sub"></p>
       <h2 class="t"></h2>
+      <p class="fd"></p>
       <div class="tx"></div>
       <div class="foot">
         <a class="cta"></a>
@@ -482,6 +486,7 @@ button svg{display:block;width:14px;height:14px}
       this.ax = q('.ax');
       this.sub = q('.sub');
       this.t = q('.t');
+      this.fd = q('.fd');
       this.tx = q('.tx');
       this.info = q('.info');
       this.cta = q('.cta');
@@ -607,7 +612,10 @@ button svg{display:block;width:14px;height:14px}
     }
 
     ui() {
-      const n = this.o._items[this.i].images.length, k = this.k;
+      const it = this.o._items[this.i], n = it.images.length, k = this.k;
+      const d = it.descs[k] || '';
+      this.fd.textContent = d;
+      this.fd.hidden = !d;
       this.cnt.textContent = n > 1 ? `${k + 1} / ${n}` : '';
       this.cnt.hidden = n < 2;
       Array.prototype.forEach.call(this.dots.children, (d, j) => d.classList.toggle('on', j === k));
