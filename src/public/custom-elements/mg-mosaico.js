@@ -1,5 +1,6 @@
 /* =====================================================================
-   mg-mosaico.js — v1.11.0 — 28/11/2026
+   mg-mosaico.js — v1.12.0 — 28/11/2026
+   v1.12.0: hashtags al final del texto para redes (labels.shareTags); WhatsApp sin hashtags
    v1.11.0: el texto para redes (menú del móvil y descripción copiada) empieza con una
             entradilla común (labels.sharePost)
    v1.10.0: en el móvil la ventana queda en WhatsApp + "Facebook, Instagram, LinkedIn…"
@@ -69,7 +70,7 @@
   'use strict';
 
   const TAG = 'mg-mosaico';
-  const VERSION = '1.11.0';
+  const VERSION = '1.12.0';
   if (typeof window === 'undefined' || !window.customElements || customElements.get(TAG)) return;
 
   /* ---------- Valores por defecto (todos sobrescribibles con el atributo config) ---------- */
@@ -121,7 +122,8 @@
       shareCopy: 'Copiar enlace',
       shareCopied: 'Enlace copiado',
       sharePaste: 'Descripción copiada: pégala en el texto de tu publicación.',
-      sharePost: 'Un trabajo de la interiorista Marisa Gutiérrez'
+      sharePost: 'Un trabajo de la interiorista Marisa Gutiérrez',
+      shareTags: '#interiorismo #decoracion #arquitecturadeinteriores #diseñodeinteriores #diseño #interiordesign #MarisaGutierrez'
     }
   };
 
@@ -808,8 +810,8 @@ button svg{display:block;width:14px;height:14px}
         else window.location.href = url;
       };
       // Facebook y LinkedIn no aceptan texto del post: se copia la descripción para pegarla
-      // Texto para redes: entradilla común + descripción de la foto
-      const post = [str(L.sharePost), d.desc].filter(Boolean).join('\n\n');
+      // Texto para redes: entradilla común + descripción de la foto + hashtags
+      const post = [str(L.sharePost), d.desc, str(L.shareTags)].filter(Boolean).join('\n\n');
       const copiarDesc = () => {
         if (!post || !(navigator.clipboard && navigator.clipboard.writeText)) return;
         navigator.clipboard.writeText(post).then(() => {

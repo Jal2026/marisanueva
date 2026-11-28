@@ -1,5 +1,6 @@
 // =====================================================
-// PAGE CODE — Inicio v1.12.0 — 28/11/2026
+// PAGE CODE — Inicio v1.13.0 — 28/11/2026
+// v1.13.0: hashtags en el texto para redes (labels.shareTags, mg-mosaico v1.12.0)
 // v1.12.0: entradilla común en el texto para redes (labels.sharePost, mg-mosaico v1.11.0)
 // v1.11.0: en el móvil un solo botón "Facebook, Instagram, LinkedIn…" (mg-mosaico v1.10.0)
 // v1.10.2: usa mg-mosaico v1.9.1 (Facebook directo; LinkedIn por el menú del móvil)
@@ -20,7 +21,7 @@
 // v1.3.0: filas al cargar → escritorio 6, móvil 9
 // v1.2.0: filas al cargar → escritorio 4, móvil 7
 // v1.1.0: breakpoints del mosaico alineados con Studio (1001 / 751)
-// Mosaico de trabajos → custom element mg-mosaico v1.11.0
+// Mosaico de trabajos → custom element mg-mosaico v1.12.0
 // -----------------------------------------------------
 // Archivo:   src/pages/Inicio.c1dmp.js
 // Elemento:  Custom Element · ID: mosaico · Tag: mg-mosaico
@@ -35,7 +36,7 @@ import wixLocationFrontend from 'wix-location-frontend';
 import wixWindowFrontend from 'wix-window-frontend';
 import wixSeoFrontend from 'wix-seo-frontend';
 
-const TAG = '[Inicio v1.12.0]';
+const TAG = '[Inicio v1.13.0]';
 const PARAM_FOTO = 'foto';
 const EL = '#mosaico';
 const COL_TRABAJOS = 'TrabajosWebV3';
@@ -61,6 +62,7 @@ const LABELS = {
     shareCopied: 'Enlace copiado',
     sharePaste: 'Descripción copiada: pégala en el texto de tu publicación.',
     sharePost: 'Un trabajo de la interiorista Marisa Gutiérrez',
+    shareTags: '#interiorismo #decoracion #arquitecturadeinteriores #diseñodeinteriores #diseño #interiordesign #MarisaGutierrez',
     alt: 'Proyecto de interiorismo de Marisa Gutiérrez'
   },
   en: {
@@ -81,6 +83,7 @@ const LABELS = {
     shareCopied: 'Link copied',
     sharePaste: 'Description copied: paste it into your post.',
     sharePost: 'A project by interior designer Marisa Gutiérrez',
+    shareTags: '#interiordesign #interiorarchitecture #homedecor #design #interiors #MarisaGutierrez',
     alt: 'Interior design project by Marisa Gutiérrez'
   }
 };
