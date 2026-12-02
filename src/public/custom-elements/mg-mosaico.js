@@ -1,5 +1,6 @@
 /* =====================================================================
-   mg-mosaico.js — v1.13.0 — 28/11/2026
+   mg-mosaico.js — v1.14.0 — 02/12/2026
+   v1.14.0: texto por defecto del botón flotante "Ir al final" → "Siguiente contenido"
    v1.13.0: botón "Copiar texto" en la ventana de compartir (entradilla + descripción +
             hashtags) para pegarlo donde la red no lo recoge (historias, reels…)
    v1.12.0: hashtags al final del texto para redes (labels.shareTags); WhatsApp sin hashtags
@@ -72,7 +73,7 @@
   'use strict';
 
   const TAG = 'mg-mosaico';
-  const VERSION = '1.13.0';
+  const VERSION = '1.14.0';
   if (typeof window === 'undefined' || !window.customElements || customElements.get(TAG)) return;
 
   /* ---------- Valores por defecto (todos sobrescribibles con el atributo config) ---------- */
@@ -84,7 +85,7 @@
     photos: false,                                            // true = una miniatura por cada foto de todos los proyectos
     shuffle: false,                                           // true = orden aleatorio en cada carga
     autoLoad: 0,                                              // cargas automáticas al bajar antes de mostrar "Ver más" · -1 = sin límite
-    skip: false,                                              // botón flotante "Ir al final" mientras se recorre el mosaico
+    skip: false,                                              // botón flotante "Siguiente contenido" mientras se recorre el mosaico
     share: false,                                             // botón de compartir en cada miniatura
     shareParam: 'foto',                                       // enlace compartido: página actual + ?foto=012
     gap:  { wide: 4, desktop: 4, tablet: 3, mobile: 2 },      // px
@@ -115,7 +116,7 @@
       next: 'Imagen siguiente',
       prevItem: 'Proyecto anterior',
       nextItem: 'Proyecto siguiente',
-      skip: 'Ir al final',
+      skip: 'Siguiente contenido',
       share: 'Compartir',
       shareTitle: 'Compartir este trabajo',
       shareText: 'Quizás te interese este trabajo de interiorismo:',
@@ -440,7 +441,7 @@ h2{margin:0 40px 14px 0;font-family:var(--ft);font-weight:400;font-size:20px;lin
 .x:focus-visible,.op button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.sh,.box{transition:none}.box{transform:none}}`;
 
-  /* ---------- CSS del botón "Ir al final" (se monta en document.body) ---------- */
+  /* ---------- CSS del botón "Siguiente contenido" (se monta en document.body) ---------- */
   const SKIP_CSS = `
 button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:12px 20px;border:0;border-radius:999px;background:var(--ink);color:var(--inv);font-family:var(--fb);font-size:12px;font-weight:500;line-height:1;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.22);opacity:0;transform:translateY(12px);transition:opacity .25s ease,transform .25s ease;pointer-events:none;-webkit-tap-highlight-color:transparent}
 button.on{opacity:1;transform:none;pointer-events:auto}

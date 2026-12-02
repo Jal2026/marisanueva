@@ -1,5 +1,6 @@
 // =====================================================
-// PAGE CODE — Inicio v1.14.0 — 28/11/2026
+// PAGE CODE — Inicio v1.15.0 — 02/12/2026
+// v1.15.0: botón flotante "Ir al final" → "Siguiente contenido" (en: "Next section") (mg-mosaico v1.14.0)
 // v1.14.0: botón "Copiar texto" en la ventana de compartir (mg-mosaico v1.13.0)
 // v1.13.0: hashtags en el texto para redes (labels.shareTags, mg-mosaico v1.12.0)
 // v1.12.0: entradilla común en el texto para redes (labels.sharePost, mg-mosaico v1.11.0)
@@ -22,7 +23,7 @@
 // v1.3.0: filas al cargar → escritorio 6, móvil 9
 // v1.2.0: filas al cargar → escritorio 4, móvil 7
 // v1.1.0: breakpoints del mosaico alineados con Studio (1001 / 751)
-// Mosaico de trabajos → custom element mg-mosaico v1.13.0
+// Mosaico de trabajos → custom element mg-mosaico v1.14.0
 // -----------------------------------------------------
 // Archivo:   src/pages/Inicio.c1dmp.js
 // Elemento:  Custom Element · ID: mosaico · Tag: mg-mosaico
@@ -37,7 +38,7 @@ import wixLocationFrontend from 'wix-location-frontend';
 import wixWindowFrontend from 'wix-window-frontend';
 import wixSeoFrontend from 'wix-seo-frontend';
 
-const TAG = '[Inicio v1.14.0]';
+const TAG = '[Inicio v1.15.0]';
 const PARAM_FOTO = 'foto';
 const EL = '#mosaico';
 const COL_TRABAJOS = 'TrabajosWebV3';
@@ -53,7 +54,7 @@ const LABELS = {
     next: 'Imagen siguiente',
     prevItem: 'Proyecto anterior',
     nextItem: 'Proyecto siguiente',
-    skip: 'Ir al final',
+    skip: 'Siguiente contenido',
     share: 'Compartir',
     shareTitle: 'Compartir este trabajo',
     shareText: 'Hola, quizás te interese este trabajo de la interiorista Marisa Gutiérrez:',
@@ -76,7 +77,7 @@ const LABELS = {
     next: 'Next image',
     prevItem: 'Previous project',
     nextItem: 'Next project',
-    skip: 'Skip to end',
+    skip: 'Next section',
     share: 'Share',
     shareTitle: 'Share this project',
     shareText: 'Hi, you might like this project by interior designer Marisa Gutiérrez:',
