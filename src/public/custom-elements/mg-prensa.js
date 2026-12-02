@@ -1,5 +1,8 @@
 /* =====================================================================
-   mg-prensa.js — v1.0.0 — 02/12/2026
+   mg-prensa.js — v1.0.1 — 02/12/2026
+   v1.0.1: móvil — el deslizamiento vertical sobre las páginas no movía el lector (el
+           contenedor de páginas retenía el gesto con overscroll-behavior:contain);
+           ahora el gesto pasa al panel y se llega a la 2ª página y siguientes.
    v1.0.0: rejilla de portadas (medio, titular y fecha bajo cada una) + lector a pantalla
            completa con las páginas en vertical, ampliación, contador de página y enlace
            al artículo original. Sin reproductor PDF: solo imágenes servidas por Wix.
@@ -36,7 +39,7 @@
   'use strict';
 
   const TAG = 'mg-prensa';
-  const VERSION = '1.0.0';
+  const VERSION = '1.0.1';
   if (typeof window === 'undefined' || !window.customElements || customElements.get(TAG)) return;
 
   /* ---------- Valores por defecto (todos sobrescribibles con el atributo config) ---------- */
@@ -322,7 +325,7 @@ button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
   .panel{display:flex;flex-direction:column;width:100%;height:100%;overflow-y:auto;overscroll-behavior:contain;transform:translateY(18px)}
   .info{order:0;overflow:visible;padding:22px 64px 16px 18px}
   .stage{order:1;flex:none;overflow:visible}
-  .sc{position:static;overflow-x:auto;overflow-y:visible}
+  .sc{position:static;overflow-x:auto;overflow-y:hidden;overscroll-behavior:auto}
   .pg{padding:12px 10px 18px;gap:12px}
   .foot{order:2;padding:8px 18px calc(28px + env(safe-area-inset-bottom,0px))}
   .t{font-size:24px}
