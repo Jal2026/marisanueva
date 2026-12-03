@@ -1,5 +1,7 @@
 // =====================================================
-// PAGE CODE — Marisa en los medios v1.0.0 — 02/12/2026
+// PAGE CODE — Marisa en los medios v1.1.0 — 03/12/2026
+// v1.1.0: campo orden (número) del CMS: en cada sección salen primero las piezas con
+//         orden, de menor a mayor (top de Marisa); el resto, por fecha como antes
 // v1.0.0: secciones Prensa y Articulista con el custom element mg-prensa v1.0.0
 //         (datos de la colección CMS "Prensa"); enlace ?pieza=PR005 abre esa pieza
 // -----------------------------------------------------
@@ -10,14 +12,14 @@
 // Datos:     CMS "Prensa" (Prensa)
 //            codigo, seccion ('prensa' | 'articulista'), medio, titular, fecha,
 //            precisionFecha ('dia' | 'mes' | 'anio'), entradilla, enlace,
-//            portada (imagen), paginas (galería), visible
+//            portada (imagen), paginas (galería), visible, orden (número · 1 = primera)
 // =====================================================
 
 import wixData from 'wix-data';
 import wixLocationFrontend from 'wix-location-frontend';
 import wixWindowFrontend from 'wix-window-frontend';
 
-const TAG = '[Marisa en los medios v1.0.0]';
+const TAG = '[Marisa en los medios v1.1.0]';
 const COL = 'Prensa';
 const PARAM = 'pieza';
 const SECCIONES = { prensa: '#prensa', articulista: '#articulista' };
@@ -74,7 +76,7 @@ $w.onReady(async function () {
 
   try {
     const res = await wixData.query(COL).ne('visible', false).limit(1000).find();
-    const piezas = res.items.slice().sort(porFecha);
+    const piezas = res.items.slice().sort(porOrden);
     const pieza = limpio(wixLocationFrontend.query[PARAM]);
 
     Object.keys(els).forEach(sec => {
@@ -103,6 +105,20 @@ function item(p, lang) {
     text: limpio(p.entradilla),
     link: limpio(p.enlace)
   };
+}
+
+// Destacadas primero (orden 1, 2, 3…); el resto, por fecha
+function porOrden(a, b) {
+  const oa = orden(a.orden), ob = orden(b.orden);
+  if (oa && ob) return (oa - ob) || porFecha(a, b);
+  if (oa || ob) return oa ? -1 : 1;
+  return porFecha(a, b);
+}
+
+// Número de orden válido (> 0) o 0 si está vacío
+function orden(v) {
+  const n = Number(v);
+  return v !== null && v !== '' && isFinite(n) && n > 0 ? n : 0;
 }
 
 // Más reciente primero; sin fecha al final; a igual fecha, por código
